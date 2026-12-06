@@ -695,7 +695,7 @@ const BREEDS = [
     bean: { shape: 'cloud', prof: 'mochi', w: 0.9, h: 0.9, d: 0.86, eyeY: 0.58, muzY: 0.44, puff: { n: 22, r: 0.17, rv: 0.04, out: 0.5 } }, ear: 'pointy', earS: 0.8, tail: 'curlFluff', fluffy: true, size: 0.78,
     apply: s => { s.dodge += 0.2; s.hitR *= 0.8; } },
   { name: 'Greyhound', perk: 'Zoomies: +30% Speed, −10% Weight', coat: '#8f97a3', light: '#dfe3e8', earCol: '#7a828e',
-    bean: { prof: 'chest', w: 0.62, h: 1.18, d: 0.66, eB: 0.7, eT: 1.3, eyeY: 0.74, muzY: 0.6, eyeX: 0.2 }, ear: 'pugEar', earS: 0.85, tail: 'whip', legH: 0.34, snoutK: 1.25, size: 0.86,
+    bean: { shape: 'pill', r: 0.27, len: 1.38, wk: 0.84 }, ear: 'pugEar', earS: 0.8, tail: 'whip', legH: 0.24, legW: 0.6, snoutK: 1.2, paw: '#dfe3e8',
     apply: s => { s.speed *= 1.3; s.weight *= 0.9; } },
   { name: 'Schnauzer', perk: 'Wise Whiskers: +20% XP & +8% Crit', coat: '#7c7f86', light: '#e4e4e6', earCol: '#64676e',
     bean: { prof: 'pillar', w: 0.84, h: 1.04, d: 0.8, eB: 0.45, eT: 0.5, eyeY: 0.64, muzY: 0.48 }, ear: 'tip', earS: [1, 0.9, 1], tail: 'stub', brows: true, beard: true,
@@ -1333,7 +1333,7 @@ function buildDog(b, pup = PUPPY) {
   for (const [x, z] of [[-fx, -fz], [fx, -fz], [-fx, fz], [fx, fz]]) {
     const piv = new THREE.Group(); piv.position.set(x, footH + 0.05, z); g.add(piv);
     const fy = b.legH ? -(footH - 0.035) : -footH * 0.62;
-    if (b.legH) { const lg = part(DGEO.cyl, patMat(b.legCol || coat), piv, 0, fy / 2 + 0.02, 0, true); lg.scale.set(0.045 * fs, -fy + 0.04, 0.045 * fs); }   // long skinny legs
+    if (b.legH) { const lg = part(DGEO.cyl, patMat(b.legCol || coat), piv, 0, fy / 2 + 0.02, 0, true); lg.scale.set(0.045 * fs * (b.legW || 1), -fy + 0.04, 0.045 * fs * (b.legW || 1)); }   // long skinny legs
     const f = part(DGEO.ball, pawM, piv, 0, fy, -0.01, true); f.scale.set(0.085 * fs, 0.065 * fs, 0.11 * fs);
     for (let t = 0; t < 3; t++) { const tt = part(DGEO.ball, pawM, piv, (t - 1) * 0.045 * fs, fy - 0.012 * fs, -0.098 * fs, true); tt.scale.set(0.03 * fs, 0.034 * fs, 0.03 * fs); }   // little toes
     legs.push(piv);
