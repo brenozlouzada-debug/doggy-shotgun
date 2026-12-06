@@ -323,6 +323,7 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
       <div class="how"><span class="hi">⬇️</span><span>Aim down &amp; shoot to <b>shotgun-jump</b>. Off the map you only get a few shots!</span></div>
       <div class="how"><span class="hi">💥</span><span>No health: hits fill your <b>launch bar</b>. Only falling KOs you.</span></div>
       <div class="how"><span class="hi">🔫</span><span>Glowing pads give <b>bonus weapons</b> (guns &amp; melee): <kbd>1</kbd>–<kbd>8</kbd>, wheel or <kbd>Q</kbd> to switch</span></div>
+      <div class="how"><span class="hi">🎾</span><span>Grab <b>shell pickups</b> for special shotgun ammo: Tennis Ball (bounces), Squeaky Slug (huge knockback), Kibble Scatter (wide)</span></div>
       <div class="how"><span class="hi">🎯</span><span>Hold <b>right-click</b> to aim any gun · <b>Two-Gun</b> mode: pick 2 weapons, play with only those</span></div>
       <div class="how"><span class="hi">⭐</span><span>Level up, pick upgrades with <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></span></div>
       <div class="how"><span class="hi">👻</span><span><b>Weimaraner</b>: <kbd>E</kbd> to turn invisible for 9s (win 5 matches to unlock) — your next hit is an <b>ambush</b></span></div>
@@ -509,7 +510,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('doggyShotgun3d.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
 };
 const $ = id => document.getElementById(id);
-const SET_DEFAULTS = { sens: 1, invertY: false, fov: 80, fovKick: true, volume: 100, shake: 100, bob: true, quality: 'high', pip: true };
+const SET_DEFAULTS = { sens: 1, invertY: false, fov: 80, fovKick: true, volume: 100, shake: 100, bob: true, quality: 'high', pip: true, flash: true };
 const SET = Object.assign({}, SET_DEFAULTS, store.get('settings', {}));
 function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
@@ -627,6 +628,11 @@ const Sound = {
   tink(o) { if (!this.ok() || !this.throttle('tink', 70) || (o && o.vol < 0.1)) return; const d = this.out(o); this.tone('triangle', rand(2600, 3400), null, 0.04, 0.04, 0, d); },
   whistle(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.tone('sine', 1700, 260, 1.1, 0.22, 0, d); },
   cloak(on, o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.noise(0.4, 0.3, 'bandpass', on ? 3000 : 600, on ? 400 : 3000, 0, 3, d); this.tone('sine', on ? 900 : 300, on ? 200 : 1100, 0.35, 0.12, 0, d); },
+  squeak(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.tone('square', 900, 1500, 0.08, 0.1, 0, d); this.tone('square', 1400, 800, 0.1, 0.08, 0.08, d); },
+  boing(o) { if (!this.ok() || !this.throttle('boing', 60) || (o && o.vol < 0.05)) return; const d = this.out(o); this.tone('sine', 300, 700, 0.12, 0.08, 0, d); },
+  slurp(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.noise(0.5, 0.25, 'bandpass', 500, 2600, 0, 2, d); this.tone('sine', 160, 560, 0.45, 0.07, 0, d); },
+  ptoo(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.tone('square', 560, 140, 0.15, 0.12, 0, d); this.noise(0.16, 0.25, 'lowpass', 2000, 500, 0, 1, d); },
+  gush(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.noise(0.8, 0.32, 'bandpass', 900, 2800, 0, 0.7, d); this.tone('sine', 130, 55, 0.3, 0.2, 0, d); },
   twinkle() { if (!this.ok()) return; [1568, 2093, 2637, 3136].forEach((f, i) => this.tone('sine', f, null, 0.14, 0.11, i * 0.06)); },
   poof(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.noise(0.35, 0.5, 'lowpass', 2500, 200, 0, 1, d); this.tone('square', 300, 80, 0.25, 0.15, 0, d); },
   bark() {
@@ -2807,6 +2813,7 @@ function loadMap(id) {
   const spots = M.build();
   decorateIslands();
   buildPickups(spots);
+  buildHazards(M.id);
   arena.map = M;
 }
 // sky decor that every map shares: far islands, clouds, sun
@@ -2951,7 +2958,7 @@ function raycast(o, d, maxT, ignore, hitMul = 1) {
   let best = w.t, dog = null;
   for (const q of dogs) {
     if (q === ignore || !q.alive || ally(ignore, q)) continue;   // party teams: shots pass through teammates
-    const t = raySphere(o, d, q.pos.x, q.pos.y + q.m.bodyY + 0.05, q.pos.z, q.stats.hitR * hitMul, best);
+    const t = raySphere(o, d, q.pos.x, q.pos.y + q.m.bodyY + 0.05, q.pos.z, hitRof(q) * hitMul, best);
     if (t >= 0 && t < best) { best = t; dog = q; }
   }
   return { t: best, dog, col: dog ? null : w.col };
@@ -3008,8 +3015,9 @@ for (let i = 0; i < 160; i++) {
 let tracerIdx = 0;
 const UP = new V3(0, 1, 0);
 const tracerDir = new V3();
-function spawnTracer(a, b, thick = 1) {
+function spawnTracer(a, b, thick = 1, color) {
   const t = tracers[tracerIdx = (tracerIdx + 1) % tracers.length];
+  t.m.material.color.set(color ?? 0xffe08a);
   const dir = tracerDir.subVectors(b, a); const len = dir.length(); if (len < 0.01) return;
   dir.divideScalar(len);
   t.m.position.copy(a).addScaledVector(dir, len / 2);
@@ -3123,8 +3131,61 @@ function rollGunPickup(p) {
   const c = WEAPONS[p.weapon].color;
   p.glow.material.color.set(c); p.ring.material = basic(c);
 }
+// ---- custom shotgun shells: temporary ammo you pick up (only changes the shotgun)
+const SHELLS = {
+  tennis:  { name: 'Tennis Ball Buckshot', icon: '🎾', color: '#d8f03c', shots: 10, desc: 'Pellets bounce off walls & floors · low damage' },
+  squeaky: { name: 'Squeaky Toy Slugs', icon: '🧸', color: '#ff6fae', shots: 8, desc: 'One big slug · MASSIVE knockback' },
+  kibble:  { name: 'Kibble Scatter', icon: '🥣', color: '#c98a4a', shots: 10, desc: 'A huge, wide spray of kibble' },
+};
+const SHELL_IDS = Object.keys(SHELLS);
+const shellTex = {};
+function makeShellPickup(s) {
+  const mesh = new THREE.Group(), models = {};
+  for (const id of SHELL_IDS) {
+    const sh = SHELLS[id], g = new THREE.Group(); mesh.add(g); models[id] = g;
+    for (const [x, rz] of [[-0.2, 0.35], [0, 0], [0.2, -0.35]]) {   // a little fan of three shells
+      const t = new THREE.Group(); t.position.x = x; t.rotation.z = rz; g.add(t);
+      mk(GEO.cyl, toon(sh.color), 0.12, 0.36, 0.12, 0, 0.05, 0, t);
+      mk(GEO.cyl, toon('#e8b64a'), 0.13, 0.12, 0.13, 0, -0.18, 0, t);
+    }
+    const ic = new THREE.Sprite(new THREE.SpriteMaterial({ map: shellTex[id] ||= emojiTex(sh.icon), depthWrite: false, transparent: true }));
+    ic.scale.setScalar(0.62); ic.position.y = 0.62; g.add(ic);
+  }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
+  glow.scale.setScalar(1.7); mesh.add(glow);
+  mesh.position.set(s.x, s.y + 0.6, s.z); arenaRoot.add(mesh);
+  const p = { ...s, kind: 'ammo', mesh, models, glow, active: true, t: 0, spin: rand(0, TAU), baseScale: 1, shell: null };
+  rollShell(p);
+  return p;
+}
+function rollShell(p) {
+  p.shell = pick(SHELL_IDS);
+  for (const id in p.models) p.models[id].visible = id === p.shell;
+  p.glow.material.color.set(SHELLS[p.shell].color);
+}
+function giveShell(d, id) {
+  d.shell = { id, n: SHELLS[id].shots };
+  if (d.isPlayer) { Sound.pickupGun(); G.center = { text: SHELLS[id].icon + ' ' + SHELLS[id].name.toUpperCase(), sub: SHELLS[id].desc + ' · shotgun only, ' + SHELLS[id].shots + ' shots', t: 2.2 }; }
+}
+// which way a surface faces where a pellet hit it (for Tennis Ball bounces)
+function surfNormal(c, p, out) {
+  if (c.t === 'box') {
+    const ds = [[p.x - c.x0, -1, 0, 0], [c.x1 - p.x, 1, 0, 0], [p.y - c.y0, 0, -1, 0], [c.y1 - p.y, 0, 1, 0], [p.z - c.z0, 0, 0, -1], [c.z1 - p.z, 0, 0, 1]];
+    let b = ds[0]; for (const e of ds) if (Math.abs(e[0]) < Math.abs(b[0])) b = e;
+    return out.set(b[1], b[2], b[3]);
+  }
+  if (Math.abs(p.y - c.y1) < 0.06) return out.set(0, 1, 0);
+  if (Math.abs(p.y - c.y0) < 0.06) return out.set(0, -1, 0);
+  return out.set(p.x - c.x, 0, p.z - c.z).normalize();
+}
 function buildPickups(spots) {
+  // a few of the bone spots hold shotgun shells instead
+  const bones = shuffle(spots.filter(s => s.kind === 'bone')), nShell = clamp(Math.round(bones.length * 0.3), 3, 4);
+  for (const s of bones.slice(0, nShell)) pickups.push(makeShellPickup(s));
+  const shellSpots = new Set(bones.slice(0, nShell));
+  bones.slice(nShell, nShell + 2).forEach((s, i) => { pickups.push(makeGearPickup(s, i ? 'rope' : 'cone')); shellSpots.add(s); });   // Cone of Shame + Tug-of-War Rope
   for (const s of spots) {
+    if (shellSpots.has(s)) continue;
     if (s.kind === 'weapon') { pickups.push(makeGunPickup(s)); continue; }
     const mesh = s.kind === 'heart' ? heartMesh() : boneMesh(s.kind === 'gold' ? '#ffd23f' : '#fff8e7');
     mesh.position.set(s.x, s.y + 0.6, s.z);
@@ -3139,8 +3200,10 @@ function buildPickups(spots) {
   }
 }
 function resetPickups() {
+  resetHazards();
   for (const p of pickups) {
     p.active = true; p.mesh.visible = true; p.t = 0;
+    if (p.kind === 'ammo') rollShell(p);
     if (p.kind !== 'weapon') continue;
     const off = G.armsNow === 'loadout' || G.gmodeNow === 'race';   // Two-Gun & Weapon Race: no bonus guns
     p.base.visible = !off;
@@ -3266,7 +3329,7 @@ function spawnDog(d) {
   else if (d.isPlayer) { for (const id in d.inv) d.inv[id] = WEAPONS[id].ammo; setWeapon(d, d.weapon); }   // you keep your guns (refilled) after a fall
   else if (d.loadout) applyLoadout(d, d.loadout);                                                 // Two-Gun bots keep their pair
   else { d.inv = { shotgun: Infinity }; setWeapon(d, 'shotgun'); }                                // bots drop theirs
-  d.offMap = false; d.recovUsed = 0; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0;
+  d.offMap = false; d.recovUsed = 0; d.shell = null; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0; d.coneT = 0; d.coneCharge = false; d.vacT = 0; d.vacCd = 0; d.hydCd = 0;
   d.alive = true; d.pct = 0; d.stunT = 0; d.airShots = 0; d.shieldT = 2; d.onGround = true; d.airT = 0;
   d.lastHitBy = null; d.lastHitT = -99; d.tumble.x = d.tumble.z = d.tumble.vx = d.tumble.vz = 0;
   d.m.root.visible = true;
@@ -3423,7 +3486,17 @@ function shoot(d) {
     const u = tmpA.crossVectors(dir, Math.abs(dir.y) > 0.95 ? tmpB.set(1, 0, 0) : UP).normalize();
     const v = tmpB.crossVectors(dir, u).normalize();
     const adsF = d.isPlayer ? 1 - G.adsK * (1 - (w.adsSpread ?? 0.5)) : 1;   // aiming tightens the spread
-    const n = isSG ? Math.round(s.pellets) : w.pellets, spread = (isSG ? s.spread : w.spread + (d.isPlayer ? (w.hip || 0) * (1 - G.adsK) : 0)) * adsF, range = isSG ? 34 : w.range;
+    let n = isSG ? Math.round(s.pellets) : w.pellets, spread = (isSG ? s.spread : w.spread + (d.isPlayer ? (w.hip || 0) * (1 - G.adsK) : 0)) * adsF, range = isSG ? 34 : w.range;
+    // custom shells change what the shotgun spits out
+    const sh = isSG && d.shell && d.shell.n > 0 ? d.shell.id : null, n0 = n;
+    let shD = 1, shK = 1;
+    if (sh) {
+      if (--d.shell.n <= 0) { d.shell = null; if (d.isPlayer) G.center = { text: SHELLS[sh].icon + ' OUT OF ' + SHELLS[sh].name.toUpperCase(), sub: 'back to regular buckshot', t: 1.2 }; }
+      if (sh === 'kibble') { n = Math.round(n * 2.2); spread *= 2.6; shD = 0.5; shK = 0.5; }
+      else if (sh === 'squeaky') { n = 1; range = 50; shD = n0 * 0.8; shK = n0 * 2.0; Sound.squeak(d.isPlayer ? { vol: 0.8 } : spatial(d.pos)); }
+      else if (sh === 'tennis') { shD = 0.45; shK = 0.75; }
+    }
+    const shCol = sh ? SHELLS[sh].color : undefined;
     const pd = new V3(), end = new V3();
     for (let i = 0; i < n; i++) {
       const r = isSG ? (i === 0 ? 0 : spread * Math.sqrt((i + Math.random()) / n)) : spread * Math.random(), th = i * 2.39996 + rand(-0.3, 0.3) + (isSG ? 0 : rand(0, TAU));
@@ -3436,7 +3509,7 @@ function shoot(d) {
         if (wt.col) burst(end, 4, '#c8894a', 3, 0.06, 0.45, 12);
         for (const q of dogs) {
           if (q === d || !q.alive) continue;
-          const t = raySphere(origin, pd, q.pos.x, q.pos.y + q.m.bodyY + 0.05, q.pos.z, q.stats.hitR * (d.isPlayer ? 1.35 : 1), wt.t);
+          const t = raySphere(origin, pd, q.pos.x, q.pos.y + q.m.bodyY + 0.05, q.pos.z, hitRof(q) * (d.isPlayer ? 1.35 : 1), wt.t);
           if (t < 0 || t >= wt.t) continue;
           const f = 1 + Math.min(0.7, t / 40), crit = Math.random() < s.crit;
           const pt = origin.clone().addScaledVector(pd, t);
@@ -3445,19 +3518,37 @@ function shoot(d) {
         }
         continue;
       }
-      const hit = raycast(origin, pd, range, d, d.isPlayer ? (G.pup ? 1.9 : 1.35) : 1);
+      const hitMul = d.isPlayer ? (G.pup ? 1.9 : 1.35) : 1;
+      let hit = raycast(origin, pd, range, d, hitMul);
       end.copy(origin).addScaledVector(pd, hit.t);
-      if (w.soak) waterSpray(muzzle, end); else spawnTracer(muzzle, end, w.thick ? 3.5 : 1);
+      if (sh === 'tennis') {
+        // Tennis Ball Buckshot: pellets bounce off whatever they hit (up to twice)
+        let from = muzzle.clone(), o = origin, bd = pd.clone(), left = range, nrm = new V3();
+        for (let b = 0; ; b++) {
+          spawnTracer(from, end, 1.5, shCol);
+          if (hit.dog || !hit.col || b >= 2) break;
+          left -= hit.t; if (left < 1) break;
+          surfNormal(hit.col, end, nrm);
+          bd.addScaledVector(nrm, -2 * bd.dot(nrm)).normalize();
+          burst(end, 2, '#e8ff70', 2.5, 0.06, 0.3, 6); Sound.boing(spatial(end));
+          o = end.clone().addScaledVector(nrm, 0.03); from = o.clone();
+          hit = raycast(o, bd, left, d, hitMul);
+          end.copy(o).addScaledVector(bd, hit.t);
+        }
+      } else if (w.soak) waterSpray(muzzle, end); else spawnTracer(muzzle, end, sh === 'squeaky' ? 3.8 : w.thick ? 3.5 : 1, shCol);
       if (hit.dog) {
-        const f = isSG ? clamp(1 - (hit.t - 7) / 22, 0.25, 1) : 1;
+        const f = sh === 'squeaky' ? 1 : isSG ? clamp(1 - (hit.t - 7) / 22, 0.25, 1) : 1;
         const crit = Math.random() < s.crit;
         let a = hitAcc.get(hit.dog);
         if (!a) { a = { dmg: 0, kb: 0, dir: new V3(), crit: false, point: end.clone() }; hitAcc.set(hit.dog, a); }
-        a.dmg += (isSG ? s.damage * s.dmgMult : w.dmg * dmgK) * f * (crit ? 2 : 1);
-        a.kb += (isSG ? 1.3 : w.kb) * kbK * f; a.dir.add(pd); a.crit = a.crit || crit;
+        a.dmg += (isSG ? s.damage * s.dmgMult : w.dmg * dmgK) * f * (crit ? 2 : 1) * shD;
+        a.kb += (isSG ? 1.3 : w.kb) * kbK * f * shK; a.dir.add(pd); a.crit = a.crit || crit;
+        if (sh === 'tennis') a.dir.y += 0.5;   // boing: tennis balls pop dogs up
+        if (sh === 'squeaky') { a.minLaunch = 0.85; Sound.squeak(spatial(end)); addNum(tmpC.set(end.x, end.y + 0.7, end.z), 'SQUEAK!', '#ff9fd0', 22); }
         if (w.soak) a.soak = w.soak;
         if (hit.dog.shieldT <= 0) burst(end, w.thick ? 10 : 3, hit.dog.b.coat, 4, 0.07, 0.4, 12);
       } else if (hit.col) {
+        if (hit.col.hyd) hydErupt(hit.col.hyd);
         const top = hit.col.t === 'cyl' && Math.abs(end.y - hit.col.y1) < 0.05;
         burst(end, d.weapon === 'minigun' ? 1 : 3, hit.col.kind === 'grass' ? (top ? '#6cb857' : '#8a6238') : '#c8894a', 3, 0.06, 0.45, 12);
       }
@@ -3484,7 +3575,7 @@ function shoot(d) {
   } else d.vel.y -= dir.y * rec;
   if (d.vel.y > 1) d.onGround = false;
   const flashK = w.soak || w.disc ? 0 : d.weapon === 'minigun' ? 0.4 : 1;
-  if (flashK) { if (d.isPlayer) { flashLight.position.copy(muzzle); flashLight.intensity = 30 * flashK; } else spawnFlash(muzzle, 1.5 * Math.max(0.53, flashK)); }
+  if (flashK && !(d.isPlayer && SET.flash === false)) { if (d.isPlayer) { flashLight.position.copy(muzzle); flashLight.intensity = 30 * flashK; } else spawnFlash(muzzle, 1.5 * Math.max(0.53, flashK)); }
   // shell casing
   if (isSG || d.weapon === 'minigun' || d.weapon === 'sniper' || d.weapon === 'rifle') {
     const right = tmpC.set(Math.cos(d.yaw), 0, -Math.sin(d.yaw));
@@ -3496,7 +3587,7 @@ function shoot(d) {
   const big = { shotgun: 1, minigun: 0.25, sniper: 1.3, rocket: 1.1, blaster: 1.2, squirt: 0.15, rifle: 0.45, frisbee: 0.5 }[d.weapon] || 1;
   d.m.kick = Math.max(d.m.kick || 0, Math.min(1.2, big));
   if (d.isPlayer) {
-    vm.kick = big; vm.pump = isSG ? 0.45 : 0; vm.flashT = d.weapon === 'blaster' || !flashK ? 0 : 0.06;
+    vm.kick = big; vm.pump = isSG ? 0.45 : 0; vm.flashT = d.weapon === 'blaster' || !flashK || SET.flash === false ? 0 : 0.06;
     vm.roll = (Math.random() < 0.5 ? -1 : 1) * rand(0.05, 0.11) * big;
     G.shake = Math.max(G.shake, 0.6 * big);
   }
@@ -3514,7 +3605,7 @@ function meleeSwing(d, w, origin, dir, dmgK, kbK) {
   for (const q of dogs) {
     if (q === d || !q.alive) continue;
     const cx = q.pos.x - origin.x, cy = q.pos.y + q.m.bodyY - origin.y, cz = q.pos.z - origin.z, dist = Math.hypot(cx, cy, cz);
-    if (dist > w.range + q.stats.hitR * 0.6) continue;
+    if (dist > w.range + hitRof(q) * 0.6) continue;
     if (dist > 0.7 && (cx * dir.x + cy * dir.y + cz * dir.z) / dist < cosA) continue;
     if (dist > 0.7 && rayWorld(origin, tmpC.set(cx / dist, cy / dist, cz / dist), dist).col) continue;
     const crit = Math.random() < s.crit, pt = new V3(q.pos.x, q.pos.y + q.m.bodyY, q.pos.z);
@@ -3617,7 +3708,7 @@ function updateDiscs(dt) {
       for (const q of dogs) {
         if (q === o || !q.alive || r.hit.has(q)) continue;
         const cx = q.pos.x - r.pos.x, cy = q.pos.y + q.m.bodyY - r.pos.y, cz = q.pos.z - r.pos.z;
-        if (Math.hypot(cx, cy, cz) > q.stats.hitR + 0.5) continue;
+        if (Math.hypot(cx, cy, cz) > hitRof(q) + 0.5) continue;
         r.hit.add(q);
         const crit = Math.random() < s.crit, pt = new V3(q.pos.x, q.pos.y + q.m.bodyY, q.pos.z);
         hitAcc.set(q, { dmg: w.dmg * dmgK * (crit ? 2 : 1), kb: w.kb * s.knockback, dir: new V3(rDir.x, Math.max(0, rDir.y) + 0.3, rDir.z), crit, point: pt });
@@ -3644,6 +3735,7 @@ function explode(p, owner, w) {
   Sound.boom(spatial(p));
   if (P) { const dd = p.distanceTo(P.pos); if (dd < 16) G.shake = Math.max(G.shake, 1.2 * (1 - dd / 16)); }
   if (owner.remote) return;   // a friend's rocket: their game works out who it hit
+  hydNear(p, w.radius * 0.8);
   hitAcc.clear();
   for (const q of dogs) {
     if (!q.alive) continue;
@@ -3662,6 +3754,7 @@ function explode(p, owner, w) {
 function applyHit(att, tg, a) {
   if (!tg.alive || ally(att, tg)) return;   // party teams: no friendly fire
   if (tg.shieldT > 0) { Sound.shield(spatial(tg.pos)); burst(a.point, 4, '#8fe6ff', 3, 0.05, 0.3, 0); return; }
+  if (tg.remote && att.coneCharge) { att.coneCharge = false; a.cone = 1; }
   if (tg.remote) { if (att.ambushT > 0) { a.dmg *= 1.3; a.kb *= 1.35; addNum(tmpB.set(a.point.x, a.point.y + 0.8, a.point.z), '👻 AMBUSH!', '#d6ecff', 22); } netRemoteHit(att, tg, a); return; }
   if (tg.stats.boneShield > 0 && tg.boneCd <= 0) {   // Bone Shield eats the whole hit
     tg.boneCd = 10 - tg.stats.boneShield * 2;
@@ -3677,6 +3770,7 @@ function applyHit(att, tg, a) {
   a.dir.normalize();
   if (att.ambushT > 0) { a.dmg *= 1.3; a.kb *= 1.35; addNum(tmpB.set(a.point.x, a.point.y + 0.8, a.point.z), '👻 AMBUSH!', '#d6ecff', 22); }
   if (tg.cloakT > 0) uncloak(tg, 'hit');
+  if (a.cone || (!a.net && att.coneCharge)) { if (!a.net) att.coneCharge = false; putCone(att, tg); }
   const dmg = a.dmg;
   const launch = Math.max(launchOf(tg), a.minLaunch || 0);   // knockback uses build-up from BEFORE this hit
   tg.pct += dmg; att.dmgDealt += dmg;   // no health: every hit just makes you easier to launch
@@ -3855,7 +3949,7 @@ function onIce(d) {
   return false;
 }
 function stepDog(d, dt) {
-  const s = d.stats, sp = s.speed * (d.slowT > 0 ? 0.65 : 1) * (d.isPlayer ? 1 - G.adsK * 0.4 : 1);   // Brain Freeze slows you; so does aiming
+  const s = d.stats, sp = s.speed * (d.slowT > 0 ? 0.65 : 1) * (d.coneT > 0 ? CONE_SPEED : 1) * (d.isPlayer ? 1 - G.adsK * 0.4 : 1);   // Brain Freeze slows you; so does aiming
   const wx = d.wish.x, wz = d.wish.z;
   if (d.onGround) {
     const vh = Math.hypot(d.vel.x, d.vel.z);
@@ -4037,11 +4131,17 @@ function updateAI(d, dt, canShoot) {
       wish.x = wish.x * 0.45 + dx / dd * w; wish.z = wish.z * 0.45 + dz / dd * w;
     }
   }
+  // keep clear of the Roomba
+  if (HAZ.vac && !(d.vacT > 0)) {
+    const v = HAZ.vac, dx = d.pos.x - v.x, dz = d.pos.z - v.z, dd = Math.hypot(dx, dz) || 1;
+    const w = ai.vacW ??= Math.random() < 0.4 ? 0 : rand(0.4, 1.2);   // some bots never notice it
+    if (w && dd < VAC_R && Math.abs(d.pos.y - v.y) < 2.5) { const k = w * (1 - dd / VAC_R); wish.x += dx / dd * k; wish.z += dz / dd * k; }
+  }
   // go for pickups when handy
   let goal = null, gd = Infinity;
   for (const p of pickups) {
     if (!p.active) continue;
-    const want = p.kind === 'weapon' ? (!(p.weapon in d.inv) || d.inv[p.weapon] < WEAPONS[p.weapon].ammo * 0.5 ? 15 : 0) : p.kind === 'heart' ? (d.pct > 40 ? 14 : 0) : p.kind === 'gold' ? 9 : 5;
+    const want = p.kind === 'ammo' ? ('shotgun' in d.inv && !d.shell ? 12 : 0) : p.kind === 'weapon' ? (!(p.weapon in d.inv) || d.inv[p.weapon] < WEAPONS[p.weapon].ammo * 0.5 ? 15 : 0) : p.kind === 'heart' ? (d.pct > 40 ? 14 : 0) : p.kind === 'gold' ? 9 : p.kind === 'cone' ? (d.coneCharge ? 0 : 10) : p.kind === 'rope' ? 8 : 5;
     const dd = Math.hypot(p.x - d.pos.x, p.z - d.pos.z);
     if (dd < want && dd < gd && Math.abs(p.y - d.pos.y) < 3) { gd = dd; goal = p; }
   }
@@ -4322,6 +4422,389 @@ function escapeHTML(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp
 // ============================================================
 // Update
 // ============================================================
+// ============================================================
+// Party gear & hazards: Cone of Shame, Tug-of-War Rope, fire hydrant geysers, the Roomba
+// ============================================================
+const CONE_DUR = 8, CONE_HIT = 1.45, CONE_SPEED = 1.25, ROPE_DUR = 6, ROPE_RANGE = 25;
+const HYD_GUSH = 6, HYD_DRY = 14, HYD_H = 9, VAC_R = 7, VAC_SPEED = 3.2, VAC_HOLD = 0.9;
+const HAZ = { hyd: [], vac: null, ropes: [], ropeVis: [], hySeq: 0, hyEv: [], gear: {} };
+function coned(d) { return d.coneT > 0; }
+function hitRof(q) { return q.stats.hitR * (q.coneT > 0 ? CONE_HIT : 1); }
+// a little seeded random, so every computer in a party puts the hydrants in the same places
+function srng(str) {
+  let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+// bare floor at this height, with nothing (crate, wall, furniture) standing on it
+function clearFloor(x, z, top) {
+  return Math.abs(groundHeightAt(x, z, top + 0.5) - top) < 0.05 && !colliders.some(c => c.y1 > top + 0.05 && c.y0 < top + 2.5 &&
+    (c.t === 'box' ? x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 : (x - c.x) ** 2 + (z - c.z) ** 2 <= c.r * c.r));
+}
+function clearRing(x, z, top, r) {
+  if (!clearFloor(x, z, top)) return false;
+  for (let k = 0; k < 8; k++) if (!clearFloor(x + Math.cos(k * TAU / 8) * r, z + Math.sin(k * TAU / 8) * r, top)) return false;
+  return true;
+}
+
+// ---- pickups: the cone and the rope sit on a couple of the bone spots
+function makeGearPickup(s, kind) {
+  const mesh = new THREE.Group();
+  if (kind === 'cone') {
+    const c = new THREE.Mesh(HAZ.gear.coneGeo ||= new THREE.CylinderGeometry(0.42, 0.16, 0.42, 18, 1, true), HAZ.gear.coneMat ||= new THREE.MeshToonMaterial({ color: '#f4f8ff', gradientMap: gradTex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+    c.rotation.x = 0.5; mesh.add(c);
+    mk(GEO.collar, toon('#3d8bff'), 0.17, 0.17, 0.17, 0, -0.21, 0.1, mesh).rotation.x = Math.PI / 2 + 0.5;
+  } else {
+    const coil = HAZ.gear.coilGeo ||= new THREE.TorusGeometry(0.3, 0.07, 8, 22);
+    for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(coil, toon(i % 2 ? '#e8d4a8' : '#c8955a')); t.rotation.x = Math.PI / 2; t.position.y = -0.12 + i * 0.12; t.scale.setScalar(1 - i * 0.08); mesh.add(t); }
+    mk(GEO.box, toon('#9aa3ad'), 0.08, 0.3, 0.08, 0.32, 0.18, 0, mesh);
+  }
+  const ic = new THREE.Sprite(new THREE.SpriteMaterial({ map: HAZ.gear['t' + kind] ||= emojiTex(kind === 'cone' ? '🐶' : '🪢'), depthWrite: false, transparent: true }));
+  ic.scale.setScalar(0.55); ic.position.y = 0.62; mesh.add(ic);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: kind === 'cone' ? 0x9fd0ff : 0xffc27a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
+  glow.scale.setScalar(1.7); mesh.add(glow);
+  mesh.position.set(s.x, s.y + 0.6, s.z); arenaRoot.add(mesh);
+  return { ...s, kind, mesh, active: true, t: 0, spin: rand(0, TAU), baseScale: 1 };
+}
+
+// ---- Cone of Shame: grab it, and your next hit puts a cone on that dog (bigger target, faster legs, no side vision)
+function giveCone(d) {
+  d.coneCharge = true;
+  if (d.isPlayer) { Sound.pickupGun(); G.center = { text: '🐶 CONE OF SHAME', sub: 'Your next hit puts the cone on them: bigger hitbox, no side vision (but faster legs)', t: 2.4 }; }
+}
+function putCone(att, tg) {
+  const was = tg.coneT > 0;
+  tg.coneT = CONE_DUR;
+  if (was) return;
+  addNum(tmpC.set(tg.pos.x, tg.pos.y + tg.m.bodyY + 1.1, tg.pos.z), 'CONE OF SHAME!', '#bfe0ff', 22);
+  Sound.squeak(tg.isPlayer ? { vol: 1 } : spatial(tg.pos));
+  if (tg.isPlayer) G.center = { text: '🐶 CONED!', sub: att.name + ' gave you the Cone of Shame: big target, no side vision, +25% speed', t: 2.2 };
+}
+// the plastic lampshade itself, on any dog that has one
+function syncCone(d) {
+  const m = d.m, on = d.coneT > 0 && d.alive;
+  if (!on) { if (m.cone) m.cone.visible = false; return; }
+  if (!m.cone) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshToonMaterial({ color: '#f4f8ff', gradientMap: gradTex, side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
+    const c = new THREE.Mesh(HAZ.gear.bigCone ||= new THREE.CylinderGeometry(0.64, 0.34, 0.5, 22, 1, true), mat);
+    c.rotation.x = -Math.PI / 2; g.add(c);   // wide end out in front of the face
+    const rim = new THREE.Mesh(HAZ.gear.rim ||= new THREE.TorusGeometry(0.64, 0.035, 6, 28), toon('#3d8bff')); rim.position.z = -0.25; g.add(rim);
+    g.position.set(0, m.bodyY + 0.12, -0.22);
+    m.tilt.add(g); m.cone = g;
+    if (d.isPlayer) g.traverse(o => o.layers.set(1));   // only in the mini view, never in your own face
+  }
+  m.cone.visible = true;
+}
+// what you see when you're the one wearing it: the edges of the screen are plastic
+function drawGearHUD(c) {
+  if (P && P.alive && P.vacT > 0) {   // inside the Roomba's dust bin
+    c.save(); c.fillStyle = 'rgba(48,42,36,0.9)'; c.fillRect(0, 0, vw, vh);
+    c.translate(vw / 2, vh / 2); c.rotate(G.time * 9); c.font = '90px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🌀', 0, 0); c.restore();
+    return;
+  }
+  if (!P || !(P.coneT > 0) || !P.alive) return;
+  const k = Math.min(1, P.coneT / 0.4, (CONE_DUR - P.coneT) / 0.25 + 0.2);
+  const r0 = Math.min(vw, vh) * 0.3, r1 = Math.hypot(vw, vh) * 0.5;
+  const gr = c.createRadialGradient(vw / 2, vh / 2, r0, vw / 2, vh / 2, r1);
+  gr.addColorStop(0, 'rgba(235,242,255,0)'); gr.addColorStop(0.25, `rgba(225,235,250,${0.55 * k})`); gr.addColorStop(0.55, `rgba(205,220,240,${0.94 * k})`); gr.addColorStop(1, `rgba(185,200,225,${0.98 * k})`);
+  c.save(); c.fillStyle = gr; c.fillRect(0, 0, vw, vh);
+  c.strokeStyle = `rgba(61,139,255,${0.5 * k})`; c.lineWidth = 8; c.beginPath(); c.ellipse(vw / 2, vh / 2, r0 * 1.55, r0 * 1.2, 0, 0, TAU); c.stroke();
+  c.font = '800 15px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = `rgba(30,60,120,${0.85 * k})`;
+  c.fillText('🐶 CONE OF SHAME  ' + Math.ceil(P.coneT) + 's', vw / 2, vh - 120);
+  c.restore();
+}
+
+// ---- Tug-of-War Rope: ties you to the nearest rival for a few seconds
+function tryRope(d) {
+  let best = null, bd = ROPE_RANGE;
+  for (const o of dogs) { if (o === d || !o.alive || ally(d, o) || o.vacT > 0) continue; const dd = o.pos.distanceTo(d.pos); if (dd < bd) { bd = dd; best = o; } }
+  if (!best) { if (d.isPlayer && !(G.ropeHintT > G.time)) { G.ropeHintT = G.time + 2; addNum(tmpC.set(d.pos.x, d.pos.y + 1.6, d.pos.z), 'No one close enough to rope!', '#ffd9a8', 16); } return false; }
+  for (const r of HAZ.ropes) if (r.a === d) r.t = 0;   // one rope at a time
+  const r = { a: d, b: best, L: clamp(bd * 0.75, 3.5, 7), t: ROPE_DUR };
+  HAZ.ropes.push(r);
+  Sound.pickupGun(d.isPlayer ? undefined : spatial(d.pos));
+  if (d.isPlayer) G.center = { text: '🪢 TUG-OF-WAR!', sub: 'Tied to ' + best.name + ' for ' + ROPE_DUR + 's: shotgun recoil swings you both', t: 2.2 };
+  if (best.isPlayer) G.center = { text: '🪢 ROPED!', sub: d.name + ' tied you up for ' + ROPE_DUR + 's', t: 2 };
+  addNum(tmpC.set(best.pos.x, best.pos.y + 1.5, best.pos.z), 'YANK!', '#ffc27a', 22);
+  return true;
+}
+// pull one end of the rope (only ever our own dogs: friends' games pull theirs)
+function ropePull(d, o, L, share, dt) {
+  const ay = d.pos.y + d.m.bodyY, by = o.pos.y + o.m.bodyY;
+  const dx = o.pos.x - d.pos.x, dy = by - ay, dz = o.pos.z - d.pos.z, dist = Math.hypot(dx, dy, dz);
+  const s = dist - L; if (s <= 0 || dist < 1e-3) return;
+  const ux = dx / dist, uy = dy / dist, uz = dz / dist;
+  // the rope doesn't stretch: whatever speed would pull us further apart turns into a swing
+  const vr = (d.vel.x - o.vel.x) * ux + (d.vel.y - o.vel.y) * uy + (d.vel.z - o.vel.z) * uz;
+  if (vr < 0) { const k = -vr * share * 1.2; d.vel.x += ux * k; d.vel.y += uy * k; d.vel.z += uz * k; }
+  // and it reels in any slack it's past (strong, but not a teleport)
+  const pull = Math.min(s, 8) * 30 * share * dt;
+  d.vel.x += ux * pull; d.vel.z += uz * pull; d.vel.y += uy * pull;
+  if (s > 0.4) { const c = (s - 0.4) * share * Math.min(1, dt * 14); d.pos.x += ux * c; d.pos.y += uy * c; d.pos.z += uz * c; }
+  if (uy * pull > 0.05 || d.vel.y > 1.5) d.onGround = false;
+}
+function ropeEnds() {   // every rope we know about: our own, and the ones in friends' records
+  const out = [];
+  for (const r of HAZ.ropes) out.push([r.a, r.b, r.L]);
+  for (const d of dogs) if (d.remote && d.alive && d.netRope) { const o = Net.dogs.get(d.netRope[0]); if (o && o.alive && o !== d) out.push([d, o, d.netRope[1]]); }
+  return out;
+}
+function updateRopes(dt) {
+  for (const r of HAZ.ropes) { r.t -= dt; if (r.t <= 0 || !r.a.alive || !r.b.alive || !dogs.includes(r.a) || !dogs.includes(r.b)) r.dead = true; }
+  if (HAZ.ropes.some(r => r.dead)) HAZ.ropes = HAZ.ropes.filter(r => !r.dead);
+  const list = ropeEnds();
+  for (const [a, b, L] of list) {
+    // a dog in the air swings round one standing on the ground (the pendulum); two alike share the tug
+    const sh = (d, o) => d.onGround === o.onGround ? 0.5 : d.onGround ? 0.25 : 1;
+    const both = !a.remote && !b.remote;
+    if (!a.remote && !(a.vacT > 0)) ropePull(a, b, L, both ? sh(a, b) : 1, dt);
+    if (!b.remote && !(b.vacT > 0)) ropePull(b, a, L, both ? sh(b, a) : 1, dt);
+  }
+  drawRopes(list);
+}
+const ROPE_SEG = 14, ropeQ = new THREE.Quaternion(), ropeUp = new V3(0, 1, 0), ropeA = new V3(), ropeB = new V3(), ropeP = new V3(), ropeN = new V3();
+function drawRopes(list) {
+  while (HAZ.ropeVis.length < list.length) {
+    const g = new THREE.Group(), segs = []; arenaRoot.add(g);
+    for (let i = 0; i < ROPE_SEG; i++) { const m = new THREE.Mesh(GEO.cyl, toon(i % 2 ? '#e8d4a8' : '#c8955a')); m.castShadow = true; g.add(m); segs.push(m); }
+    HAZ.ropeVis.push({ g, segs });
+  }
+  HAZ.ropeVis.forEach((v, i) => { v.g.visible = i < list.length; });
+  list.forEach(([a, b, L], i) => {
+    const v = HAZ.ropeVis[i];
+    ropeA.set(a.pos.x, a.pos.y + a.m.bodyY * (a.vacT > 0 ? 0.3 : 1), a.pos.z); ropeB.set(b.pos.x, b.pos.y + b.m.bodyY * (b.vacT > 0 ? 0.3 : 1), b.pos.z);
+    const dist = ropeA.distanceTo(ropeB), sag = clamp((L - dist) * 0.55, 0.06, 2.2);
+    const pt = (t, out) => out.copy(ropeA).lerp(ropeB, t).setY(out.y - sag * 4 * t * (1 - t));
+    pt(0, ropeP);
+    for (let k = 0; k < ROPE_SEG; k++) {
+      pt((k + 1) / ROPE_SEG, ropeN);
+      const m = v.segs[k], len = ropeP.distanceTo(ropeN) + 0.02;
+      m.position.copy(ropeP).add(ropeN).multiplyScalar(0.5);
+      m.scale.set(0.05, len, 0.05);
+      if (len > 1e-4) m.quaternion.setFromUnitVectors(ropeUp, tmpC.copy(ropeN).sub(ropeP).normalize());
+      ropeP.copy(ropeN);
+    }
+  });
+}
+
+// ---- fire hydrants: shoot one and it blows into a geyser that throws dogs sky-high
+function makeHydrant(x, y, z, idx) {
+  const grp = new THREE.Group(); grp.position.set(x, y, z); arenaRoot.add(grp);
+  const red = toon('#e23a2e'), chrome = toon('#cfd4da');
+  mk(GEO.cyl, toon('#8d939a'), 0.4, 0.08, 0.4, 0, 0.04, 0, grp);
+  mk(GEO.cyl, red, 0.26, 0.64, 0.26, 0, 0.4, 0, grp);
+  mk(GEO.cyl, red, 0.32, 0.08, 0.32, 0, 0.73, 0, grp);
+  for (const sx of [-1, 1]) {
+    const n = mk(GEO.cyl, red, 0.1, 0.18, 0.1, sx * 0.32, 0.46, 0, grp); n.rotation.z = Math.PI / 2;
+    const c = mk(GEO.cyl, chrome, 0.075, 0.05, 0.075, sx * 0.42, 0.46, 0, grp); c.rotation.z = Math.PI / 2;
+  }
+  const fr = mk(GEO.cyl, red, 0.13, 0.16, 0.13, 0, 0.42, 0.31, grp); fr.rotation.x = Math.PI / 2;
+  mk(GEO.cyl, chrome, 0.09, 0.05, 0.09, 0, 0.42, 0.4, grp).rotation.x = Math.PI / 2;
+  const cap = new THREE.Group(); cap.position.y = 0.77; grp.add(cap);
+  mk(GEO.sph, red, 0.26, 0.2, 0.26, 0, 0, 0, cap); mk(GEO.cyl, chrome, 0.06, 0.12, 0.06, 0, 0.22, 0, cap);
+  // the geyser: a tall water column, hidden until it blows
+  const jg = HAZ.gear.jetGeo ||= new THREE.CylinderGeometry(1, 0.7, 1, 16, 1, true).translate(0, 0.5, 0);
+  const jet = new THREE.Group(); jet.position.y = 0.8; jet.visible = false; grp.add(jet);
+  const outer = new THREE.Mesh(jg, new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+  const inner = new THREE.Mesh(jg, new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.7, depthWrite: false }));
+  outer.scale.set(0.38, 1, 0.38); inner.scale.set(0.2, 1, 0.2); jet.add(outer, inner);
+  const foam = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+  foam.scale.setScalar(1.8); jet.add(foam);
+  const h = { idx, x, y, z, grp, cap, jet, outer, inner, foam, st: 'ok', t: 0, h: 0 };
+  colliders.push({ t: 'cyl', x, z, r: 0.3, y0: y, y1: y + 0.86, kind: 'hydrant', hyd: h });
+  return h;
+}
+function hydErupt(h, fromNet) {
+  if (!h || h.st !== 'ok') return;
+  h.st = 'gush'; h.t = HYD_GUSH; h.h = 0; h.cap.visible = false; h.jet.visible = true;
+  const p = tmpC.set(h.x, h.y + 0.9, h.z);
+  burst(p, 10, '#e23a2e', 6, 0.1, 0.6, 14); burst(p, 24, '#bfeaff', 7, 0.12, 0.8, 10);
+  Sound.gush(spatial(p));
+  if (P) { const dd = p.distanceTo(P.pos); if (dd < 10) G.shake = Math.max(G.shake, 0.5 * (1 - dd / 10)); }
+  if (!fromNet && G.net) { HAZ.hyEv.push([++HAZ.hySeq, h.idx]); if (HAZ.hyEv.length > 6) HAZ.hyEv.shift(); Net.urgent = true; }
+}
+function hydNear(p, r) { for (const h of HAZ.hyd) if (h.st === 'ok' && Math.hypot(h.x - p.x, h.z - p.z) < r && p.y > h.y - 1 && p.y < h.y + r + 1) hydErupt(h); }
+function updateHydrants(dt) {
+  for (const h of HAZ.hyd) {
+    if (h.st === 'ok') continue;
+    h.t -= dt;
+    if (h.st === 'dry') {
+      if (h.t <= 0) { h.st = 'ok'; h.cap.visible = true; burst(tmpC.set(h.x, h.y + 0.9, h.z), 8, '#ffffff', 2, 0.08, 0.4, 2); }
+      continue;
+    }
+    if (h.t <= 0) { h.st = 'dry'; h.t = HYD_DRY; h.jet.visible = false; continue; }
+    const fade = Math.min(1, h.t / 0.6);
+    h.h = Math.min(HYD_H, h.h + dt * 30) * (h.t < 0.6 ? 0.92 : 1);
+    const wob = 1 + Math.sin(G.time * 31 + h.idx) * 0.08;
+    h.outer.scale.set(0.38 * wob, h.h, 0.38 * wob); h.inner.scale.set(0.2, h.h, 0.2);
+    h.outer.material.opacity = 0.5 * fade; h.inner.material.opacity = 0.7 * fade;
+    h.foam.position.y = h.h; h.foam.scale.setScalar(1.6 + Math.sin(G.time * 17) * 0.3);
+    if (Math.random() < 0.8) spawnPart(h.x + rand(-0.3, 0.3), h.y + 0.8 + h.h, h.z + rand(-0.3, 0.3), rand(-3, 3), rand(0, 3), rand(-3, 3), rand(0.1, 0.2), Math.random() < 0.5 ? '#bfeaff' : '#ffffff', 0.9, 14);
+    if (Math.random() < 0.5) spawnPart(h.x + rand(-0.4, 0.4), h.y + 0.1, h.z + rand(-0.4, 0.4), rand(-2, 2), rand(1, 2), rand(-2, 2), rand(0.07, 0.12), '#8fdcff', 0.5, 12);
+    // anyone standing over the jet goes up, up and away
+    for (const d of dogs) {
+      if (!d.alive || d.remote || d.vacT > 0 || (d.hydCd > G.time)) continue;
+      const dx = d.pos.x - h.x, dz = d.pos.z - h.z;
+      if (dx * dx + dz * dz > 0.95 * 0.95 || d.pos.y < h.y - 0.4 || d.pos.y > h.y + 0.8 + h.h) continue;
+      const up = 21 * Math.sqrt(G.gravK || 1), a = rand(0, TAU);
+      d.vel.set(Math.cos(a) * 2.6, Math.max(d.vel.y, up), Math.sin(a) * 2.6); d.onGround = false; d.pos.y += 0.05;
+      d.tumble.vx = rand(-1, 1) * 6; d.tumble.vz = rand(-1, 1) * 6; d.hydCd = G.time + 0.8;
+      if (d.isPlayer) { d.airJumps = Math.max(d.airJumps, 1); G.shake = Math.max(G.shake, 0.4); addNum(tmpC.set(d.pos.x, d.pos.y + 1.4, d.pos.z), 'WHOOSH!', '#9fe4ff', 22); }
+      Sound.pad(d.isPlayer ? { vol: 0.8 } : spatial(d.pos));
+    }
+  }
+}
+
+// ---- the Roomba: patrols the main island and slurps up dogs, then spits them toward the edge
+function makeVac(isl, x, z) {
+  const grp = new THREE.Group(); arenaRoot.add(grp);
+  mk(GEO.cyl, toon('#2b2f36'), 0.68, 0.2, 0.68, 0, 0.13, 0, grp);
+  mk(GEO.cyl, toon('#4b525c'), 0.6, 0.06, 0.6, 0, 0.25, 0, grp);
+  mk(GEO.cyl, toon('#9aa3ad'), 0.7, 0.07, 0.7, 0, 0.1, 0, grp);
+  mk(GEO.cyl, toon('#d8dde3'), 0.2, 0.04, 0.2, 0, 0.29, 0.12, grp);
+  const led = mk(GEO.sph, new THREE.MeshBasicMaterial({ color: 0x45ff8a }), 0.06, 0.04, 0.06, 0, 0.29, -0.35, grp, false);
+  const bump = mk(GEO.box, toon('#15181c'), 1.0, 0.12, 0.2, 0, 0.15, -0.6, grp);
+  const brush = new THREE.Group(); brush.position.set(-0.38, 0.05, -0.38); grp.add(brush);
+  for (let i = 0; i < 3; i++) { const b = mk(GEO.box, toon('#ffcf3a'), 0.04, 0.02, 0.32, 0, 0, 0.14, brush, false); b.rotation.y = i * TAU / 3; b.position.set(Math.sin(i * TAU / 3) * 0.14, 0, Math.cos(i * TAU / 3) * 0.14); }
+  const ring = new THREE.Mesh(HAZ.gear.vacRing ||= new THREE.RingGeometry(0.9, VAC_R, 40, 1), new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; grp.add(ring);
+  const swirl = new THREE.Mesh(HAZ.gear.vacSwirl ||= new THREE.RingGeometry(0.75, 1.6, 24, 1, 0, Math.PI * 1.3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+  swirl.rotation.x = -Math.PI / 2; swirl.position.y = 0.06; grp.add(swirl);
+  void bump;
+  const v = { isl, x, z, y: isl.top, yaw: 0, tx: x, tz: z, wait: 1, grp, brush, led, swirl, x0: x, z0: z, nx: x, nz: z, nyaw: 0, eat: 0 };
+  vacPlace(v); return v;
+}
+function vacPlace(v) { v.grp.position.set(v.x, v.y, v.z); v.grp.rotation.y = v.yaw; }
+function vacPathClear(v, x, z) {
+  const dx = x - v.x, dz = z - v.z, n = Math.ceil(Math.hypot(dx, dz) / 0.5);
+  for (let i = 1; i <= n; i++) {
+    const px = v.x + dx * i / n, pz = v.z + dz * i / n;
+    if (!clearRing(px, pz, v.y, 0.75) || pads.some(p => Math.hypot(p.x - px, p.z - pz) < p.r + 0.8) || HAZ.hyd.some(h => Math.hypot(h.x - px, h.z - pz) < 1.2)) return false;
+  }
+  return true;
+}
+function vacPickTarget(v) {
+  const isl = v.isl, reach = isl.room ? isl.r - 1 : isl.r - 1.6;
+  for (let i = 0; i < 40; i++) {
+    const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * reach, x = isl.x + Math.cos(a) * rr, z = isl.z + Math.sin(a) * rr;
+    if (Math.hypot(x - v.x, z - v.z) < 3) continue;
+    if (vacPathClear(v, x, z)) { v.tx = x; v.tz = z; return; }
+  }
+  v.tx = v.x0; v.tz = v.z0;   // boxed in: head home
+}
+function vacGrab(v, d) {
+  d.vacT = VAC_HOLD; d.vel.set(0, 0, 0); v.eat = 0.4;
+  for (const r of HAZ.ropes) if (r.a === d || r.b === d) r.t = 0;
+  Sound.slurp(d.isPlayer ? { vol: 1 } : spatial(d.pos));
+  burst(tmpC.set(v.x, v.y + 0.4, v.z), 14, '#d8d2c4', 3, 0.1, 0.5, 2);
+  if (d.isPlayer) { G.center = { text: '🌀 SLURRRP!', sub: 'The Roomba got you', t: 1.2 }; G.shake = Math.max(G.shake, 0.5); }
+}
+function vacSpit(v, d) {
+  let ux = v.x - v.isl.x, uz = v.z - v.isl.z, l = Math.hypot(ux, uz);
+  if (l < 1) { ux = Math.sin(v.yaw); uz = Math.cos(v.yaw); l = 1; }
+  const a = Math.atan2(uz / l, ux / l) + rand(-0.35, 0.35);
+  ux = Math.cos(a); uz = Math.sin(a);
+  d.pos.set(v.x + ux * 0.9, v.y + 0.5, v.z + uz * 0.9);
+  d.vel.set(ux * 19, 10.5, uz * 19); d.onGround = false; d.vacCd = 2.2; d.pct += 6;
+  d.tumble.vx = rand(-1, 1) * 9; d.tumble.vz = rand(-1, 1) * 9;
+  d.yaw = Math.atan2(-ux, -uz);
+  Sound.ptoo(d.isPlayer ? { vol: 1 } : spatial(v));
+  burst(tmpC.set(v.x + ux * 0.7, v.y + 0.5, v.z + uz * 0.7), 16, '#d8d2c4', 6, 0.12, 0.6, 4);
+  if (d.isPlayer) { G.shake = Math.max(G.shake, 0.7); addNum(tmpC.set(d.pos.x, d.pos.y + 1.4, d.pos.z), 'PTOOEY!', '#ffe08a', 24); }
+}
+function updateVac(dt) {
+  const v = HAZ.vac; if (!v) return;
+  if (!G.net || Net.isHost) {   // the host (or you, offline) drives it
+    if (v.wait > 0) v.wait -= dt;
+    else {
+      const dx = v.tx - v.x, dz = v.tz - v.z, dd = Math.hypot(dx, dz);
+      if (dd < 0.25) { vacPickTarget(v); v.wait = rand(0.2, 1.0); }
+      else {
+        const want = Math.atan2(dx, dz), da = wrapA(want - v.yaw);
+        if (Math.abs(da) > 0.04) v.yaw = wrapA(v.yaw + clamp(da, -3.2 * dt, 3.2 * dt));   // turn on the spot, like the real thing
+        else { const st = Math.min(dd, VAC_SPEED * dt); v.x += Math.sin(v.yaw) * st; v.z += Math.cos(v.yaw) * st; }
+      }
+    }
+  } else {   // everyone else follows the host's Roomba
+    const a = 1 - Math.exp(-10 * dt);
+    if (Math.hypot(v.nx - v.x, v.nz - v.z) > 4) { v.x = v.nx; v.z = v.nz; }
+    v.x += (v.nx - v.x) * a; v.z += (v.nz - v.z) * a; v.yaw += wrapA(v.nyaw - v.yaw) * a;
+  }
+  vacPlace(v);
+  v.brush.rotation.y += dt * 18; v.swirl.rotation.z -= dt * 5;
+  v.eat = Math.max(0, v.eat - dt);
+  v.grp.scale.set(1 + v.eat * 0.4, 1 + v.eat * 0.8, 1 + v.eat * 0.4);
+  v.led.material.color.setHex(v.eat > 0 || dogs.some(d => d.vacT > 0) ? 0xff4a4a : 0x45ff8a);
+  if (Math.random() < 0.35) { const a = rand(0, TAU), r = rand(2, VAC_R); spawnPart(v.x + Math.cos(a) * r, v.y + 0.15, v.z + Math.sin(a) * r, -Math.cos(a) * r * 1.4, 0.4, -Math.sin(a) * r * 1.4, rand(0.05, 0.09), '#e8e2d4', 0.6, 0); }
+  if (G.state !== 'playing' && !G.attract) return;
+  for (const d of dogs) {
+    if (!d.alive || d.remote) continue;
+    if (d.vacT > 0) {   // inside the bin
+      d.vacT -= dt; d.pos.set(v.x, v.y + 0.12, v.z); d.vel.set(0, 0, 0); d.onGround = true;
+      if (d.vacT <= 0) { d.vacT = 0; vacSpit(v, d); }
+      continue;
+    }
+    if (d.vacCd > 0) { d.vacCd -= dt; continue; }
+    if (d.shieldT > 0) continue;
+    const dx = v.x - d.pos.x, dz = v.z - d.pos.z, dd = Math.hypot(dx, dz), dy = d.pos.y - v.y;
+    if (dd > VAC_R || dy < -0.6 || dy > 2.4) continue;
+    if (dd < 1.0 && dy < 1.3) { vacGrab(v, d); continue; }
+    const pull = 5.4 * Math.pow(1 - dd / VAC_R, 0.7) + 0.5;
+    d.pos.x += dx / dd * pull * dt; d.pos.z += dz / dd * pull * dt;
+    if (!d.onGround) { d.vel.x += dx / dd * pull * 2 * dt; d.vel.z += dz / dd * pull * 2 * dt; }
+  }
+}
+
+// ---- build / reset for each map and match
+function buildHazards(mapId) {
+  HAZ.hyd = []; HAZ.vac = null; HAZ.ropes = []; HAZ.ropeVis = [];
+  const R = srng('dsh:' + mapId);
+  const sp = islands.filter(i => i.spawn).sort((a, b) => b.r - a.r);
+  if (!sp.length && islands[0]) sp.push(islands[0]);
+  if (!sp.length) return;
+  const avoid = [...pads.map(p => ({ x: p.x, z: p.z, r: p.r + 2 })), ...pickups.map(p => ({ x: p.x, z: p.z, r: 1.8 }))];
+  const okAt = (isl, x, z, ring) => clearRing(x, z, isl.top, ring) && !avoid.some(a => Math.hypot(a.x - x, a.z - z) < a.r);
+  const isls = sp.slice(0, 3);
+  for (let i = 0; i < 900 && HAZ.hyd.length < 3; i++) {
+    const isl = isls[i % isls.length], reach = isl.room ? isl.r - 1 : isl.r - 1.8;
+    if (reach < 1) continue;
+    const a = R() * TAU, rr = (0.3 + 0.7 * Math.sqrt(R())) * reach, x = isl.x + Math.cos(a) * rr, z = isl.z + Math.sin(a) * rr;
+    if (!okAt(isl, x, z, 1.1) || HAZ.hyd.some(h => Math.hypot(h.x - x, h.z - z) < 7)) continue;
+    HAZ.hyd.push(makeHydrant(x, isl.top, z, HAZ.hyd.length));
+  }
+  const isl = sp[0];
+  for (let i = 0; i < 400; i++) {
+    const reach = isl.room ? isl.r - 1.2 : isl.r - 2.5; if (reach < 1.5) break;
+    const a = R() * TAU, rr = (0.3 + 0.7 * Math.sqrt(R())) * reach, x = isl.x + Math.cos(a) * rr, z = isl.z + Math.sin(a) * rr;
+    if (!clearRing(x, z, isl.top, 0.8) || HAZ.hyd.some(h => Math.hypot(h.x - x, h.z - z) < 2)) continue;
+    HAZ.vac = makeVac(isl, x, z); break;
+  }
+}
+function resetHazards() {
+  HAZ.ropes = []; HAZ.hyEv = [];
+  for (const v of HAZ.ropeVis) v.g.visible = false;
+  for (const h of HAZ.hyd) { h.st = 'ok'; h.t = 0; h.h = 0; h.cap.visible = true; h.jet.visible = false; }
+  const v = HAZ.vac;
+  if (v) { v.x = v.nx = v.tx = v.x0; v.z = v.nz = v.tz = v.z0; v.yaw = v.nyaw = 0; v.wait = 1.5; v.eat = 0; vacPlace(v); }
+}
+function updateHazards(dt) {
+  updateRopes(dt);
+  updateHydrants(dt);
+  updateVac(dt);
+}
+// ---- online: hydrant eruptions travel as a little event ring, the Roomba rides on the host's match record
+function netHydr(sender, pres, inMatch) {
+  const ring = Array.isArray(pres.hy) ? pres.hy : [];
+  const seen = Net.hySeen ||= new Map(), last = seen.get(sender);
+  let max = last === undefined ? -1 : last;
+  for (const e of ring) if (Array.isArray(e) && (e[0] | 0) > max) max = e[0] | 0;
+  if (last !== undefined && inMatch) for (const e of ring) if (Array.isArray(e) && (e[0] | 0) > last) hydErupt(HAZ.hyd[e[1] | 0], true);
+  seen.set(sender, max);
+}
+function netVacFollow(vc) {
+  const v = HAZ.vac; if (!v || !Array.isArray(vc)) return;
+  v.nx = clamp(+vc[0] || 0, -400, 400); v.nz = clamp(+vc[1] || 0, -400, 400); v.nyaw = clamp(+vc[2] || 0, -10, 10);
+}
 function update(dt) {
   const playing = G.state === 'playing' || G.attract;
   if (G.state === 'playing') { G.time += dt; G.left -= dt; if (G.left <= 0) { G.left = 0; if (!G.net) endMatch(null); } }
@@ -4338,7 +4821,7 @@ function update(dt) {
       const l = w.length(); if (l > 1) w.divideScalar(l);
       if (keys.Space) P.jumpBuf = Math.max(P.jumpBuf, keys.SpaceFresh ? 0.15 : 0);
       keys.SpaceFresh = false;
-      if ((mouseDown || G.autoFire) && P.fireCd <= 0 && (isLocked() || G.allowUnlocked)) shoot(P);
+      if ((mouseDown || G.autoFire) && P.fireCd <= 0 && !(P.vacT > 0) && (isLocked() || G.allowUnlocked)) shoot(P);
     }
     const aimWant = adsHeld && P.alive && (G.state === 'playing' || G.state === 'countdown') && !G.netPaused && !isMelee(P.weapon) ? 1 : 0;
     G.adsK += (aimWant - G.adsK) * Math.min(1, dt * 14); if (G.adsK < 0.002) G.adsK = 0;
@@ -4354,6 +4837,7 @@ function update(dt) {
     d.fireCd -= dt;
     if (d.cloakT > 0) { d.cloakT -= dt; if (d.cloakT <= 0) uncloak(d, 'time'); } else if (d.cloakCd > 0) d.cloakCd -= dt;
     if (d.ambushT > 0) d.ambushT -= dt;
+    if (d.coneT > 0) d.coneT -= dt;
     if (d.burstQ > 0) {
       d.burstT -= dt;
       if (!WEAPONS[d.weapon].burst || !(d.inv[d.weapon] >= 1)) d.burstQ = 0;
@@ -4374,15 +4858,16 @@ function update(dt) {
       while (d.regenAcc[id] >= rg && d.inv[id] < W.ammo) { d.regenAcc[id] -= rg; d.inv[id]++; }
     }
     if (d.stats.regen > 0) d.pct = Math.max(0, d.pct - d.stats.regen * dt);
-    if (d.ai) { if (G.state === 'countdown') d.wish.set(0, 0, 0); else updateAI(d, dt, playing); }
+    if (d.ai) { if (G.state === 'countdown') d.wish.set(0, 0, 0); else updateAI(d, dt, playing && !(d.vacT > 0)); }
     stepDog(d, dt);
     updateRecovery(d);
     if (d.taunt) { d.taunt.t -= dt; if (d.taunt.t <= 0) d.taunt = null; }
   }
+  updateHazards(dt);
   pushDogs();
   // pickups
   for (const p of pickups) {
-    if (!p.active) { p.t -= dt; if (p.t <= 0) { p.active = true; p.mesh.visible = true; p.pop = 0; if (p.kind === 'weapon') rollGunPickup(p); } continue; }
+    if (!p.active) { p.t -= dt; if (p.t <= 0) { p.active = true; p.mesh.visible = true; p.pop = 0; if (p.kind === 'weapon') rollGunPickup(p); else if (p.kind === 'ammo') rollShell(p); } continue; }
     p.spin += dt * 2;
     p.pop = Math.min(1, (p.pop === undefined ? 1 : p.pop) + dt * 3);
     p.mesh.rotation.y = p.spin; p.mesh.position.y = p.y + (p.kind === 'weapon' ? 1.0 : 0.6) + Math.sin(p.spin * 1.5) * 0.12;
@@ -4397,7 +4882,10 @@ function update(dt) {
       const dx = d.pos.x - p.x, dy = d.pos.y + 0.5 - (p.y + 0.6), dz = d.pos.z - p.z;
       if (dx * dx + dy * dy + dz * dz < d.stats.pickup * d.stats.pickup) {
         p.active = false; p.mesh.visible = false;
-        p.t = p.kind === 'bone' ? 9 : p.kind === 'gold' ? 14 : p.kind === 'weapon' ? 12 : 18;
+        p.t = p.kind === 'bone' ? 9 : p.kind === 'gold' ? 14 : p.kind === 'weapon' ? 12 : p.kind === 'ammo' ? 14 : 18;
+        if (p.kind === 'cone') { giveCone(d); burst(tmpA.set(p.x, p.y + 0.6, p.z), 12, '#bfe0ff', 3, 0.07, 0.5, 3); break; }
+        if (p.kind === 'rope') { if (!tryRope(d)) { p.active = true; p.mesh.visible = true; p.t = 0; continue; } burst(tmpA.set(p.x, p.y + 0.6, p.z), 12, '#ffc27a', 3, 0.07, 0.5, 3); break; }
+        if (p.kind === 'ammo') { giveShell(d, p.shell); burst(tmpA.set(p.x, p.y + 0.6, p.z), 12, SHELLS[p.shell].color, 3, 0.07, 0.5, 3); break; }
         if (p.kind === 'weapon') {
           const had = p.weapon in d.inv;
           giveWeapon(d, p.weapon);
@@ -4448,6 +4936,8 @@ function syncDogVisuals(dt) {
     if (ck !== !!m.cloaked || (ck && m.cloakWpn !== m.wpnId)) { setCloakLook(m.root, ck); m.cloaked = ck; m.cloakWpn = m.wpnId; }
     m.root.visible = !(ck && d !== P && !ally(P, d));   // fully invisible to rivals (you still see your own ghost in the mini view; teammates see a shimmer)
     animDog(m, d.t, Math.hypot(d.vel.x, d.vel.z), d.onGround, d.pitch, dt);
+    if (d.vacT > 0) m.root.scale.multiplyScalar(0.25);   // squished in the Roomba's bin
+    syncCone(d);
     if (m.wpn.spin) m.wpn.spin.rotation.z += dt * (d.spinT > 0 ? 28 : 2);
   }
 }
@@ -4721,6 +5211,7 @@ function drawHUD() {
     rg.addColorStop(0, `rgba(255,255,240,${(G.respawnFlash * 0.9).toFixed(3)})`); rg.addColorStop(1, 'rgba(255,240,180,0)');
     c.fillStyle = rg; c.fillRect(0, 0, vw, vh);
   }
+  drawGearHUD(c);
   c.textBaseline = 'middle';
   // nameplates, taunts, damage numbers (world-space)
   const leader = rankDogs()[0];
@@ -4891,6 +5382,13 @@ function drawHUD() {
     const W = WEAPONS[P.weapon];
     c.textAlign = 'left'; c.font = `15px ${FONT}`;
     otext(c, W.icon + ' ' + W.name.toUpperCase() + (W.melee ? '' : '   ·   RIGHT-CLICK TO AIM'), px + 2, wy - 13, P.weapon === 'shotgun' ? '#ffe9b8' : W.color, 4);
+    if (P.shell) {   // loaded custom shells
+      const S = SHELLS[P.shell.id], txt = `${S.icon} ${S.name.toUpperCase()}  ×${P.shell.n}` + (P.weapon === 'shotgun' ? '' : '  (shotgun)');
+      c.font = `13px ${FONT}`; const tw = c.measureText(txt).width + 18;
+      c.fillStyle = 'rgba(25,18,10,0.7)'; rr(c, px, wy - 52, tw, 24, 9); c.fill();
+      c.lineWidth = 2; c.strokeStyle = S.color; rr(c, px, wy - 52, tw, 24, 9); c.stroke();
+      otext(c, txt, px + 9, wy - 40, S.color, 3);
+    }
     list.forEach((id, i) => {
       const w = WEAPONS[id], has = id in P.inv, sel = id === P.weapon, x = px + i * (sw + gap), y = wy - (sel ? 5 : 0);
       const ammo = P.inv[id], ready = id === 'shotgun' || ammo >= 1;
@@ -5313,6 +5811,7 @@ const SET_ROWS = [
   { k: 'shake', label: '📳 Screen shake', type: 'range', min: 0, max: 150, step: 10, fmt: v => v + '%' },
   { k: 'bob', label: '🔫 Gun bob', type: 'toggle' },
   { k: 'pip', label: '📺 Third-person mini view', type: 'toggle' },
+  { k: 'flash', label: '💥 Gun flashes', type: 'toggle' },
   { k: 'quality', label: '✨ Graphics', type: 'seg', opts: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] },
 ];
 function applySettings() {
@@ -5631,26 +6130,27 @@ function netEntities() {
   const out = [];
   for (const d of dogs) {
     if (d.remote || !d.nid) continue;
-    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0),
+    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, sh: d.shell ? SHELL_IDS.indexOf(d.shell.id) + 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0), fx: (d.coneT > 0 ? 1 : 0) | (d.vacT > 0 ? 2 : 0), tt: netRopeOf(d),
       s: [r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r1(d.vel.x), r1(d.vel.y), r1(d.vel.z), r2(d.yaw), r2(d.pitch), Math.round(d.pct), d.alive ? 1 : 0,
         Math.max(0, SLOTS.indexOf(d.weapon)), d.shieldT > 0 ? 1 : 0, d.level, d.deaths, d.fs || 0, r2(d.tumble.x), r2(d.tumble.z), d.onGround ? 1 : 0] });
   }
   return out;
 }
+function netRopeOf(d) { const r = HAZ.ropes.find(r => r.a === d && r.b.nid); return r ? [r.b.nid, r2(r.L)] : 0; }
 function netSend(force) {
   if (!Net.room) return;
   const now = performance.now(), gap = now - Net.sendT;
   if (!force && !(Net.cur ? (gap >= 50 || (Net.urgent && gap >= 40)) : gap >= 250)) return;
   const pres = { id: Net.me, n: Net.name, b: G.breedIdx, t: Net.team || 'red', hc: Net.claim, hs: Net.hostSince,
     cfg: Net.isHost ? Net.cfg : null, m: Net.isHost ? Net.m : null, mi: Net.cur || null,
-    e: Net.cur ? netEntities() : null, h: Net.cur ? Net.hits : null };
+    e: Net.cur ? netEntities() : null, h: Net.cur ? Net.hits : null, hy: Net.cur ? HAZ.hyEv : null };
   Net.myPres = pres;
   if (!Net.cur && !force) { const js = JSON.stringify(pres); if (js === Net.lastJSON) return; Net.lastJSON = js; } else Net.lastJSON = '';
   Net.sendT = now; Net.urgent = false;
   Net.room.presence(pres).catch(e => { if (e && e.code === 'invalid_argument' && Net.hits.length > 4) Net.hits.splice(0, Net.hits.length - 4); });
 }
 function netSendHit(att, tg, a) {
-  Net.hits.push([++Net.hitSeq, att.nid, tg.nid, r1(a.dmg), r2(a.kb), r2(a.dir.x), r2(a.dir.y), r2(a.dir.z), r2(a.minLaunch || 0), a.crit ? 1 : 0, r1(Math.max(att.stats.freeze || 0, a.soak ? 1.2 : 0)), r2(a.stun || 0)]);
+  Net.hits.push([++Net.hitSeq, att.nid, tg.nid, r1(a.dmg), r2(a.kb), r2(a.dir.x), r2(a.dir.y), r2(a.dir.z), r2(a.minLaunch || 0), a.crit ? 1 : 0, r1(Math.max(att.stats.freeze || 0, a.soak ? 1.2 : 0)), r2(a.stun || 0), a.cone ? 1 : 0]);
   if (Net.hits.length > 12) Net.hits.shift();
   Net.urgent = true;
 }
@@ -5845,6 +6345,11 @@ function netApply(d, rec, now) {
   d.pct = num(s[8], 0, 999); d.shieldT = s[11] ? 1 : 0; d.level = clamp(s[12] | 0, 1, 99); d.deaths = clamp(s[13] | 0, 0, 999);
   const kb = {}; if (rec.k && typeof rec.k === 'object') { let c = 0; for (const k in rec.k) { if (++c > 40) break; kb[k] = clamp(rec.k[k] | 0, 0, 999); } } d.kb = kb;
   d.tier = clamp(rec.r | 0, 0, RACE.length); d.hillPts = clamp(+rec.hp || 0, 0, 999);
+  d.netShell = SHELL_IDS[(rec.sh | 0) - 1] || null;
+  d.coneT = rec.fx & 1 ? 1 : 0; d.vacT = rec.fx & 2 ? 1 : 0;
+  const tt = Array.isArray(rec.tt) && typeof rec.tt[0] === 'string' ? [rec.tt[0], clamp(+rec.tt[1] || 5, 2, 8)] : null;
+  if (tt && (!d.netRope || d.netRope[0] !== tt[0]) && Net.dogs.get(tt[0]) === P && P) G.center = { text: '🪢 ROPED!', sub: d.name + ' tied you up for ' + ROPE_DUR + 's', t: 2 };
+  d.netRope = tt;
   const wasC = cloaked(d); d.cloakT = rec.c ? 1 : 0;
   if (wasC !== cloaked(d) && d.alive) Sound.cloak(!wasC, spatial(d.pos));
   const wid = SLOTS[s[10] | 0] || 'shotgun';
@@ -5895,12 +6400,14 @@ function netShotFx(d) {
     for (let i = 0; i < 16; i++) { const sp = rand(9, 16), j = 0.35; spawnPart(muzzle.x, muzzle.y, muzzle.z, (dir.x + rand(-j, j)) * sp, (dir.y + rand(-j, j)) * sp, (dir.z + rand(-j, j)) * sp, rand(0.12, 0.22), i % 3 ? '#ffffff' : w.color, 0.35, 0); }
   } else {
     const u = new V3().crossVectors(dir, Math.abs(dir.y) > 0.95 ? new V3(1, 0, 0) : UP).normalize(), v = new V3().crossVectors(dir, u).normalize();
-    const n = isSG ? 6 : 1, spread = isSG ? 0.085 : w.spread, range = isSG ? 34 : w.range, pd = new V3(), end = new V3();
+    const nsh = isSG ? d.netShell : null, shc = nsh ? SHELLS[nsh].color : undefined;
+    const n = !isSG ? 1 : nsh === 'kibble' ? 14 : nsh === 'squeaky' ? 1 : 6, spread = !isSG ? w.spread : nsh === 'kibble' ? 0.22 : 0.085, range = isSG ? 34 : w.range, pd = new V3(), end = new V3();
+    if (nsh === 'squeaky') Sound.squeak(spatial(d.pos));
     for (let i = 0; i < n; i++) {
       const r = spread * Math.sqrt(Math.random()), th = rand(0, TAU);
       pd.copy(dir).addScaledVector(u, Math.cos(th) * r).addScaledVector(v, Math.sin(th) * r).normalize();
       end.copy(origin).addScaledVector(pd, rayWorld(origin, pd, range).t);
-      if (w.soak) waterSpray(muzzle, end); else spawnTracer(muzzle, end, w.thick ? 3.5 : 1);
+      if (w.soak) waterSpray(muzzle, end); else spawnTracer(muzzle, end, nsh === 'squeaky' ? 3.8 : w.thick ? 3.5 : 1, shc);
     }
   }
   if (!w.soak && !w.disc) spawnFlash(muzzle, d.weapon === 'minigun' ? 0.8 : 1.5);
@@ -5918,7 +6425,7 @@ function netHits(sender, pres, inMatch) {
     if (!tg || tg.remote || !tg.alive || !att || !att.remote) continue;
     const dir = new V3(+h[5] || 0, +h[6] || 0, +h[7] || 0); if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1);
     applyHit(att, tg, { dmg: clamp(+h[3] || 0, 0, 80), kb: clamp(+h[4] || 0, 0, 40), dir, crit: !!h[9], minLaunch: clamp(+h[8] || 0, 0, 3),
-      point: new V3(tg.pos.x, tg.pos.y + tg.m.bodyY, tg.pos.z), extra: true, net: true, fz: clamp(+h[10] || 0, 0, 5), stun: clamp(+h[11] || 0, 0, 1.5) });
+      point: new V3(tg.pos.x, tg.pos.y + tg.m.bodyY, tg.pos.z), extra: true, net: true, fz: clamp(+h[10] || 0, 0, 5), stun: clamp(+h[11] || 0, 0, 1.5), cone: !!h[12] });
   }
   Net.lastSeq.set(sender, max);
 }
@@ -5950,6 +6457,7 @@ function netTick(dt) {
       for (const d of dogs.slice()) if (d.remote && d.owner === o.id && !seen.has(d.nid)) netDropProxy(d);
     } else if (Net.cur) for (const d of dogs.slice()) if (d.remote && d.owner === o.id) netDropProxy(d);
     netHits(o.id, pres, inMatch);
+    netHydr(o.id, pres, inMatch);
   }
   for (const d of dogs.slice()) if (d.remote && !present.has(d.owner)) netDropProxy(d);   // they left
   for (const id of [...Net.lastPres.keys()]) if (!present.has(id)) Net.lastPres.delete(id);
@@ -5960,6 +6468,7 @@ function netTick(dt) {
     const m = Net.m;
     m.st = G.state === 'countdown' ? 'countdown' : G.state === 'playing' ? 'playing' : G.state === 'ending' ? 'ending' : 'results';
     m.left = r1(G.left); m.cd = r1(G.countT);
+    if (HAZ.vac) m.vc = [r2(HAZ.vac.x), r2(HAZ.vac.z), r2(HAZ.vac.yaw)];
     if (hill.on) m.hl = [r2(hill.x), r2(hill.y), r2(hill.z), r1(hill.moveT), hill.seq | 0];
     if (m.mode === 'teams') for (const o of others) if (!m.tm[o.id]) {
       const c = { red: 0, blue: 0 }; for (const d of dogs) if (c[d.tm] !== undefined) c[d.tm]++;
@@ -5975,6 +6484,7 @@ function netTick(dt) {
     } else if (G.net) {
       if (G.state === 'countdown' && hm.st === 'playing') G.state = 'playing';
       if (hill.on) netHillFollow(hm.hl);
+      netVacFollow(hm.vc);
       if ((G.state === 'playing' || G.state === 'countdown') && Math.abs(G.left - (+hm.left || 0)) > 1) G.left = clamp(+hm.left || 0, 0, 600);
       if (hm.st === 'ending' || hm.st === 'results') netEnd(hm.win || netLeaderTeam());
       else if (hm.st === 'lobby') netEnd(netLeaderTeam(), 'The host ended the match');
@@ -6186,7 +6696,7 @@ function stepGame(dt) {
 requestAnimationFrame(frame);
 
 // small hook for automated testing / tinkering from the console
-window.__DS = { syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
+window.__DS = { HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
 </script>
 </body>
 </html>
