@@ -679,6 +679,34 @@ const BREEDS = [
   { name: 'Bernese Mountain Dog', perk: 'Gentle Giant: +15% Damage & +20% Weight', coat: '#1d1b1f', light: '#fbf8f2', patch: '#b5602a', earCol: '#1d1b1f', paw: '#fbf8f2', eye: '#c27a3c',
     bean: { prof: 'barrel', w: 0.98, h: 1.08, d: 0.9, eB: 0.6, eT: 0.78, eyeY: 0.66, muzY: 0.52 }, ear: 'floppy', earS: [1.15, 1.05, 1.25], tail: 'plume', pattern: 'bernese', fluffy: true, size: 1.12,
     apply: s => { s.dmgMult *= 1.15; s.weight *= 1.2; s.hitR *= 1.08; s.speed *= 0.95; } },
+  { name: 'Labradoodle', perk: 'Happy Healer: Launch Meter Cools Off Fast', coat: '#e2b77a', light: '#f3d6a6', earCol: '#d6a764',
+    bean: { shape: 'cloud', prof: 'egg', w: 0.94, h: 1.12, d: 0.88, eyeY: 0.6, muzY: 0.47, puff: { n: 40, r: 0.09, rv: 0.025, out: 0.48 } }, ear: 'poof', earS: 1.15, tail: 'plume', curly: true, mop: true,
+    apply: s => { s.regen += 2.5; } },
+  { name: 'Doberman', perk: 'Guard Dog: +12% Speed & +12% Damage', coat: '#1d1a1e', light: '#1d1a1e', patch: '#b8682e', earCol: '#1d1a1e', snout: '#b8682e', legCol: '#b8682e', eye: '#a8622a',
+    bean: { prof: 'bullet', w: 0.68, h: 1.3, d: 0.7, eB: 0.62, eT: 1.75, eyeY: 0.68, muzY: 0.54, eyeX: 0.21 }, ear: 'pointy', earS: [0.82, 1.75, 1], tail: 'stub', pattern: 'doberman', legH: 0.2, size: 0.88,
+    apply: s => { s.speed *= 1.12; s.dmgMult *= 1.12; } },
+  { name: 'Bulldog', perk: 'Tank: +35% Weight & +10% Knockback, −10% Speed', coat: '#f6efe4', light: '#ffffff', patch: '#c9884e', earCol: '#c9884e',
+    bean: { prof: 'brick', w: 1.28, h: 0.92, d: 1.06, eB: 0.42, eT: 0.62, eyeY: 0.64, muzY: 0.44, eyeX: 0.2, jowls: true }, ear: 'pugEar', earS: 0.9, tail: 'stub', flatFace: true, teeth: true, pattern: 'bulldog',
+    apply: s => { s.weight *= 1.35; s.knockback *= 1.1; s.speed *= 0.9; } },
+  { name: 'Bull Terrier', perk: 'Egghead: +20% Knockback & +10% Weight', coat: '#fbfaf7', light: '#ffffff', patch: '#b07a4c', earCol: '#fbfaf7', eye: '#3a2a20',
+    bean: { prof: 'egg', w: 0.8, h: 1.22, d: 0.86, eB: 0.9, eT: 1.35, eyeY: 0.72, muzY: 0.44, eyeX: 0.17 }, ear: 'pointy', earS: [0.9, 1.25, 1], tail: 'straight', pattern: 'eyepatch', eyeK: 0.72, snoutK: 1.55,
+    apply: s => { s.knockback *= 1.2; s.weight *= 1.1; } },
+  { name: 'Pomeranian', perk: 'Pom-Pom: +20% Dodge & Tiny Hitbox', coat: '#f39a3c', light: '#ffd29a', earCol: '#e88a2c',
+    bean: { shape: 'cloud', prof: 'mochi', w: 0.9, h: 0.9, d: 0.86, eyeY: 0.58, muzY: 0.44, puff: { n: 22, r: 0.17, rv: 0.04, out: 0.5 } }, ear: 'pointy', earS: 0.8, tail: 'curlFluff', fluffy: true, size: 0.78,
+    apply: s => { s.dodge += 0.2; s.hitR *= 0.8; } },
+  { name: 'Greyhound', perk: 'Zoomies: +30% Speed, −10% Weight', coat: '#8f97a3', light: '#dfe3e8', earCol: '#7a828e',
+    bean: { prof: 'chest', w: 0.62, h: 1.18, d: 0.66, eB: 0.7, eT: 1.3, eyeY: 0.74, muzY: 0.6, eyeX: 0.2 }, ear: 'pugEar', earS: 0.85, tail: 'whip', legH: 0.34, snoutK: 1.25, size: 0.86,
+    apply: s => { s.speed *= 1.3; s.weight *= 0.9; } },
+  { name: 'Schnauzer', perk: 'Wise Whiskers: +20% XP & +8% Crit', coat: '#7c7f86', light: '#e4e4e6', earCol: '#64676e',
+    bean: { prof: 'pillar', w: 0.84, h: 1.04, d: 0.8, eB: 0.45, eT: 0.5, eyeY: 0.64, muzY: 0.48 }, ear: 'tip', earS: [1, 0.9, 1], tail: 'stub', brows: true, beard: true,
+    apply: s => { s.xpMult *= 1.2; s.crit += 0.08; } },
+  { name: 'Basset Hound', perk: 'Low Rider: +25% Weight & +25% Pickup Radius', coat: '#c47c3a', light: '#fbf6ee', dark: '#2a1d15', earCol: '#a8622a', paw: '#fbf6ee', eye: '#6b3415',
+    bean: { shape: 'pill', r: 0.34, len: 1.5, wk: 1.05 }, ear: 'long', earS: [1.25, 1.6, 1.25], tail: 'straight', pattern: 'basset', droopy: true,
+    apply: s => { s.weight *= 1.25; s.pickup *= 1.25; } },
+  { name: 'Neapolitan Mastiff', perk: 'Wrinkle Armor: −25% Launch Taken, +20% Weight, Slower', coat: '#666871', light: '#e9e7e3', dark: '#4c4e56', earCol: '#575960', muz: '#53555d', eye: '#8a5a3a',
+    bean: { prof: 'bell', w: 1.14, h: 1.12, d: 1.0, eB: 0.55, eT: 0.85, eyeY: 0.72, muzY: 0.52, eyeX: 0.18 }, ear: 'floppy', earS: [0.9, 0.75, 0.9], tail: 'straight', pattern: 'mastiff',
+    wrinkles: true, jowls: 'big', droopy: true, snoutK: 1.15, eyeK: 0.9, size: 1.04,
+    apply: s => { s.armor *= 0.75; s.weight *= 1.2; s.speed *= 0.88; s.hitR *= 1.08; } },
 ];
 const UPGRADES = [
   { id: 'pellets', name: 'More Pellets', icon: '💥', desc: '+2 pellets per blast', max: 8, apply: s => { s.pellets += 2; s.spread += 0.008; } },
@@ -992,6 +1020,8 @@ const PROFILES = {
   bell: y => 0.84 + 0.36 * Math.pow(1 - y, 2.4),
   onigiri: y => 1.22 - 0.86 * y,
   mochi: y => 1 + 0.1 * (1 - 2 * y),
+  brick: y => 1.12 - 0.28 * y,   // broad low shoulders tapering to a flat top (Bulldog)
+  chest: y => 0.74 + 0.34 * smooth01(0.2, 0.62, y),   // tucked-in waist, deep chest (Greyhound)
   chonk: y => 0.9 + 0.22 * Math.sin(Math.PI * Math.pow(y, 0.75)),   // a big soft belly that sags low
   peanut: y => 1 - 0.3 * Math.exp(-(((y - 0.47) / 0.1) ** 2)) - 0.07 * smooth01(0.4, 0.62, y),
 };
@@ -1078,7 +1108,7 @@ const beanGeoCache = new Map();
 function buildDog(b, pup = PUPPY) {
   const S = dogShape(b, pup), pill = S.flat;
   const coat = b.coat, light = b.light || coat, dark = b.dark || shadeHex(coat, -0.3);
-  const footH = pill ? 0.07 : 0.1;
+  const footH = b.legH || (pill ? 0.07 : 0.1);
   const H = pill ? S.r * 2 : S.h, W = pill ? S.r * 2 * S.wk : S.w, D = pill ? S.len : S.d;
   const k = pill ? S.r / 0.3 : S.k ? S.k * (pup ? 1.05 : 1) : Math.min(W / 0.82, H / 1.0);   // feature scale
   const bodyY = footH + H * 0.5;
@@ -1122,6 +1152,24 @@ function buildDog(b, pup = PUPPY) {
       for (const e of eyes) regs.push(R([e.p.x * 1.1, e.p.y + 0.1 * H, e.p.z], [0.055 * W, 0.04 * H, 0.1], b.patch, [0, 0, -1], 0.2));
       regs.push(R([0, 0.17 * H, -0.44 * D], [0.2 * W, 0.2 * H, 0.32 * D], light, [0, -0.1, -1], -0.05));
       regs.push(R([0, 0.8 * H, -0.5 * D], [0.05 * W, 0.24 * H, 0.25 * D], light, [0, 0, -1], 0.25)); break;
+    case 'doberman':   // black and tan: rust brows, cheeks and chest
+      for (const e of eyes) regs.push(R([e.p.x, e.p.y + 0.085 * H, e.p.z], [0.042 * W, 0.026 * H, 0.08], b.patch, [0, 0, -1], 0.2));
+      for (const sx of [-1, 1]) regs.push(R([sx * 0.15 * W, 0.28 * H, -0.42 * D], [0.09 * W, 0.08 * H, 0.2 * D], b.patch, [0, 0, -1], -0.1));
+      break;
+    case 'bulldog':   // white with big fawn patches (one over an eye)
+      regs.push(R([0.3 * W, 0.7 * H, 0.25 * D], [0.38 * W, 0.28 * H, 0.42 * D], b.patch));
+      regs.push(R([-0.22 * W, 0.8 * H, -0.36 * D], [0.18 * W, 0.17 * H, 0.22 * D], b.patch, [0, 0, -1], -0.2));
+      break;
+    case 'eyepatch':   // all white with a brindle patch over one ear and one on the back (kept clear of the eyes)
+      regs.push(R([0.3 * W, 0.98 * H, 0.0], [0.22 * W, 0.12 * H, 0.3 * D], b.patch));
+      regs.push(R([-0.2 * W, 0.6 * H, 0.38 * D], [0.28 * W, 0.2 * H, 0.22 * D], b.patch, [0, 0, 1], -0.2));
+      break;
+    case 'mastiff':   // slate grey with a white blaze on the chest
+      regs.push(R([0.04 * W, 0.2 * H, -0.45 * D], [0.13 * W, 0.11 * H, 0.2 * D], light, [0, -0.1, -1], -0.1)); break;
+    case 'basset':   // tricolour hound: dark saddle, tan head, white belly, legs and blaze
+      regs.push(R([0, 2 * S.r, 0.12 * D], [0.5 * W, 0.42 * S.r, 0.34 * D], dark, [0, 1, 0.3], -0.2)); belly();
+      regs.push(R([0, S.r * 1.25, zF], [0.05, S.r * 0.75, S.r * 0.5], light, [0, 0, -1], 0.1)); face();
+      break;
     case 'beagle': regs.push(R([0, 0.62 * H, 0.36 * D], [0.62 * W, 0.3 * H, 0.45 * D], dark, [0, 0.2, 1], -0.3)); belly();
       regs.push(R([0, 0.8 * H, -0.5 * D], [0.06 * W, 0.24 * H, 0.25 * D], light, [0, 0, -1], 0.25)); break;
     case 'dalmatian': {
@@ -1155,17 +1203,46 @@ function buildDog(b, pup = PUPPY) {
     puffAt(0, H * 1.0, 0.03, 0.2 * k, pc); puffAt(-0.1 * k, H * 0.95, 0.06, 0.15 * k, coat); puffAt(0.1 * k, H * 0.95, 0.06, 0.15 * k, coat); puffAt(0, H * 1.1, 0.06, 0.14 * k, coat);
     for (let i = 0; i < 9; i++) { const a = Math.PI * (0.15 + i / 8 * 0.7); puffAt(Math.cos(a) * W * 0.52, H * 0.3 + Math.sin(i * 2.3) * 0.03, -Math.sin(a) * D * 0.5 + 0.04, 0.11 * k, i % 2 ? coat : pc); }
   }
+  if (b.mop) for (let i = 0; i < 7; i++) {   // Labradoodle: a shaggy curly fringe across the forehead
+    const h = front((i - 3) * 0.085 * W, eyeY + 0.12 * H + Math.abs(i - 3) * 0.012);
+    puffAt(h.p.x, h.p.y, h.p.z + 0.03, (0.075 + (i % 2) * 0.01) * k, i % 2 ? coat : shadeHex(coat, 0.06));
+  }
+  if (b.brows) for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {   // Schnauzer: big bushy grandpa eyebrows
+    const h = front(sx * (eyeX - 0.03 * W + i * 0.04 * W), eyeY + 0.085 * H + i * 0.014 * H);
+    puffAt(h.p.x, h.p.y, h.p.z + 0.01, (0.042 - i * 0.004) * k, light);
+  }
   if (b.fluffy) for (let i = 0; i < 3; i++) puffAt((i - 1) * 0.12 * W, 0.2 * H - Math.abs(i - 1) * 0.03, -0.4 * D, 0.085 * k, light);
   // ---- face: muzzle, nose, ω mouth, dot eyes
   if (S.jowls) for (const sx of [-1, 1]) {   // squishy chubby cheeks either side of the muzzle
     const jh = front(sx * W * 0.26, muzY - 0.04 * H), jw = onSurf(DGEO.ball, patMat(light), bean, jh, 0.14 * k, 0.11 * k, 0.08 * k, -0.01);
     jw.position.addScaledVector(jh.n, 0.02 * k);
   }
-  const mw = (b.flatFace ? 0.2 : 0.155) * W * (pup ? 0.86 : 1), mh = (b.flatFace ? 0.12 : 0.1) * H * (pup ? 0.86 : 1), md = (b.flatFace ? 0.055 : 0.1) * k;
+  if (b.jowls === 'big') for (const sx of [-1, 1]) {   // Mastiff: huge saggy jowls hanging below the muzzle
+    const jh = front(sx * W * 0.17, muzY - 0.12 * H), jw = onSurf(DGEO.ball, patMat(shadeHex(coat, -0.04)), bean, jh, 0.13 * k, 0.17 * k, 0.1 * k, -0.01);
+    jw.position.addScaledVector(jh.n, 0.035 * k);
+  }
+  if (b.wrinkles) {   // Mastiff: soft rolls of loose skin on the forehead, bags under the eyes, folds by the muzzle, a dewlap under the chin
+    const fM = patMat(shadeHex(coat, -0.22)), sM = patMat(shadeHex(coat, 0.05));
+    const roll = (x, y, sx, sy, sz, rz = 0, mat = fM, out = 0) => { const h = front(x, y); const m = onSurf(DGEO.ball, mat, bean, h, sx, sy, sz, 0.002); m.rotateZ(rz); m.position.addScaledVector(h.n, out); return m; };
+    for (let i = 0; i < 3; i++) roll(0, eyeY + (0.11 + i * 0.06) * H, (0.16 - i * 0.025) * W, 0.022 * H, 0.03 * k);
+    for (const sx of [-1, 1]) {
+      roll(sx * eyeX * 1.05, eyeY - 0.08 * H, 0.065 * W, 0.022 * H, 0.03 * k, -sx * 0.25);
+      roll(sx * W * 0.27, muzY + 0.04 * H, 0.03 * W, 0.11 * H, 0.04 * k, sx * 0.25);
+    }
+    roll(0, muzY - 0.2 * H, 0.2 * W, 0.09 * H, 0.09 * k, 0, sM, 0.03 * k);
+  }
+  const snK = b.snoutK || 1, mw = (b.flatFace ? 0.2 : 0.155) * W * (pup ? 0.86 : 1), mh = (b.flatFace ? 0.12 : 0.1) * H * (pup ? 0.86 : 1) * snK, md = (b.flatFace ? 0.055 : 0.1) * k * (1 + (snK - 1) * 0.6);
   const mh0 = front(0, muzY);
   const mc = mh0.p.clone().addScaledVector(mh0.n, md * 0.3);
   const muzCol = b.flatFace ? '#2b2420' : (b.muz || b.snout || (light !== coat ? light : shadeHex(coat, 0.14)));
   { const m = part(DGEO.ball, patMat(muzCol), bean, mc.x, mc.y, mc.z, true); m.scale.set(mw, mh, md); }
+  if (b.beard) for (let i = 0; i < 7; i++) {   // Schnauzer: a big fluffy beard and moustache
+    const a = (i / 6 - 0.5) * 2.2;
+    puffAt(mc.x + Math.sin(a) * mw * 0.95, mc.y - mh * 0.55 - Math.cos(a) * mh * 0.45, mc.z - md * 0.3, (0.055 + (i % 2) * 0.012) * k, light);
+  }
+  if (b.teeth) for (const sx of [-1, 1]) {   // Bulldog: two little bottom teeth poking up (underbite)
+    const t = part(DGEO.cone, toon('#fffdf5'), bean, mc.x + sx * mw * 0.42, mc.y - mh * 0.42, mc.z - md * 0.92, true); t.scale.set(0.017 * k, 0.04 * k, 0.017 * k);
+  }
   const noseM = toon('#1a1210'), inkM = basic('#1a1210');
   { const n = new THREE.Mesh(DGEO.ball, noseM); n.scale.set(0.042 * k, 0.03 * k, 0.03 * k); n.position.set(mc.x, mc.y + mh * 0.42, mc.z - md * 0.86); bean.add(n);
     const sh = new THREE.Mesh(DGEO.ball, basic('#ffffff')); sh.scale.set(0.012 * k, 0.008 * k, 0.006); sh.position.set(mc.x - 0.012 * k, mc.y + mh * 0.5, mc.z - md * 0.86 - 0.028 * k); bean.add(sh); }
@@ -1175,7 +1252,7 @@ function buildDog(b, pup = PUPPY) {
   // big glossy cartoon eyes: a dark oval, a warm glow along the bottom in the breed's eye colour,
   // one big sparkle and one tiny one (same side on both eyes), all in a group so they can blink
   const eyeCol = b.eye ? shadeHex(b.eye, -0.55) : '#140d09', irisCol = b.eye || '#8a5530';
-  const ek = k * (pup ? 1.5 : 1.22) * (b.flatFace ? 1.1 : 1);
+  const ek = k * (pup ? 1.5 : 1.22) * (b.flatFace ? 1.1 : 1) * (b.eyeK || 1);
   const blinkEyes = [], _up0 = new V3(0, 1, 0), _x = new V3(), _y = new V3(), _m4 = new THREE.Matrix4();
   for (const e of eyes) {
     const eg = new THREE.Group(); bean.add(eg); blinkEyes.push(eg);
@@ -1189,6 +1266,7 @@ function buildDog(b, pup = PUPPY) {
     dot(eyeCol, 0, -h * 0.34, w * 0.8, h * 0.36, 0.0045);          // keeps the glow a thin crescent
     dot('#ffffff', w * 0.3, h * 0.36, w * 0.44, h * 0.38, 0.008);  // big sparkle
     dot('#ffffff', -w * 0.36, -h * 0.12, w * 0.17, h * 0.15, 0.008); // tiny sparkle
+    if (b.droopy) dot(shadeHex(coat, -0.12), 0, h * 0.62, w * 1.25, h * 0.5, 0.01);   // sleepy droopy eyelids (Basset Hound)
   }
   for (const sx of [-1, 1]) {   // rosy cheeks on everyone
     const c = onSurf(DGEO.ball, basic(pup ? '#ff9fb8' : '#ff8fae'), bean, front(sx * eyeX * 1.5, eyeY - 0.13 * H * (pill ? 0.5 : 1)), (pup ? 0.048 : 0.042) * k, (pup ? 0.028 : 0.024) * k, 0.01);
@@ -1244,6 +1322,8 @@ function buildDog(b, pup = PUPPY) {
     case 'plume': { const t = part(DGEO.ball, tM, tail, 0, 0.12 * tk, 0.07 * tk); t.scale.set(0.065 * tk, 0.17 * tk, 0.065 * tk); t.rotation.x = 0.55;
       if (light !== coat) { const tip = part(DGEO.ball, patMat(light), tail, 0, 0.25 * tk, 0.14 * tk); tip.scale.setScalar(0.05 * tk); } break; }
     case 'curl': case 'curlFluff': { const t = part(b.tail === 'curl' ? DGEO.curl : DGEO.curlF, tM, tail, 0, 0.1 * tk, 0.04 * tk); t.scale.setScalar(tk); t.rotation.set(0, Math.PI / 2, 0.4); break; }
+    case 'stub': { const t = part(DGEO.ball, tM, tail, 0, 0.03 * tk, 0.03 * tk); t.scale.setScalar(0.055 * tk); break; }
+    case 'whip': { const t = part(DGEO.cone, tM, tail, 0, -0.06 * tk, 0.13 * tk); t.scale.set(0.028 * tk, 0.34 * tk, 0.028 * tk); t.rotation.x = 2.1; break; }
     case 'pom': { const st = part(DGEO.cyl, tM, tail, 0, 0.09 * tk, 0.06 * tk, true); st.scale.set(0.022 * tk, 0.18 * tk, 0.022 * tk); st.rotation.x = 0.6;
       const pm = part(DGEO.ball, tM, tail, 0, 0.18 * tk, 0.13 * tk); pm.scale.setScalar(0.1 * tk); break; }
   }
@@ -1252,8 +1332,10 @@ function buildDog(b, pup = PUPPY) {
   const fx = pill ? S.r * 0.62 * (S.shape === 'loaf' ? 1.15 : 1) : Math.max(0.2 * W, 0.15), fz = pill ? S.len / 2 - S.r * 0.75 : Math.max(0.17 * D, 0.13), fs = (pill ? 0.85 : 1) * Math.max(0.85, k) * (pup ? 1.1 : 1) * (S.shape === 'pom' ? 1.3 : 1);
   for (const [x, z] of [[-fx, -fz], [fx, -fz], [-fx, fz], [fx, fz]]) {
     const piv = new THREE.Group(); piv.position.set(x, footH + 0.05, z); g.add(piv);
-    const f = part(DGEO.ball, pawM, piv, 0, -footH * 0.62, -0.01, true); f.scale.set(0.085 * fs, 0.065 * fs, 0.11 * fs);
-    for (let t = 0; t < 3; t++) { const tt = part(DGEO.ball, pawM, piv, (t - 1) * 0.045 * fs, -footH * 0.62 - 0.012 * fs, -0.098 * fs, true); tt.scale.set(0.03 * fs, 0.034 * fs, 0.03 * fs); }   // little toes
+    const fy = b.legH ? -(footH - 0.035) : -footH * 0.62;
+    if (b.legH) { const lg = part(DGEO.cyl, patMat(b.legCol || coat), piv, 0, fy / 2 + 0.02, 0, true); lg.scale.set(0.045 * fs, -fy + 0.04, 0.045 * fs); }   // long skinny legs
+    const f = part(DGEO.ball, pawM, piv, 0, fy, -0.01, true); f.scale.set(0.085 * fs, 0.065 * fs, 0.11 * fs);
+    for (let t = 0; t < 3; t++) { const tt = part(DGEO.ball, pawM, piv, (t - 1) * 0.045 * fs, fy - 0.012 * fs, -0.098 * fs, true); tt.scale.set(0.03 * fs, 0.034 * fs, 0.03 * fs); }   // little toes
     legs.push(piv);
   }
   // ---- the comically big gun, held by two floating mitts
