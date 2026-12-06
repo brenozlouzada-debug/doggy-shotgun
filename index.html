@@ -1672,6 +1672,15 @@ const THEMES = {
   pugrooms: { sky: [0xbfae62, 0xe6d89a, 0xf2e6b4], fog: 0xe6d89a, hemi: [0xfff4cc, 0x8a7a40, 1.55], sun: [0xfff2c0, 1.7], sunSprite: 0xfff3c4,
     top: '#c9b26a', lip: '#a8924a', dirt: '#7a6a3a', rock: '#8a7a50', spike: '#6f6040', cloud: '#f4ecc0', tufts: ['#b8a860'], flowers: ['#ffffff'],
     tree: 'round', leaves: ['#b8a860'], trunk: '#7a6a3a', weather: 'dust', house: '#d9c873' },
+  moon: { sky: [0x04050d, 0x10142e, 0x262352], fog: 0x0c0e24, hemi: [0xdfe6ff, 0x34344e, 1.35], sun: [0xffffff, 2.7], sunSprite: 0xffffff,
+    top: '#cfd2dc', lip: '#a9adb9', dirt: '#7d808c', rock: '#5d606c', spike: '#8a8e9c', cloud: '#141733', tufts: ['#b9bcc8', '#e0e3ea', '#9a9daa'], flowers: ['#9ff3ff'],
+    tree: 'round', leaves: ['#9aa0b0'], trunk: '#5d606c', weather: 'none' },
+  disco: { sky: [0x12051f, 0x3a0f5a, 0xff4fa8], fog: 0x2a0b44, hemi: [0xe8c8ff, 0x3a1a5a, 1.3], sun: [0xffd8ff, 2.0], sunSprite: 0xff9fe8,
+    top: '#3a3550', lip: '#ff4fd8', dirt: '#2a2440', rock: '#1d1830', spike: '#7a3aff', cloud: '#5a2a8a', tufts: ['#ff4fd8', '#4fd8ff', '#ffe04f'], flowers: ['#ff4fd8'], glowFlowers: true,
+    tree: 'round', leaves: ['#ff4fd8'], trunk: '#3a3550', weather: 'fireflies' },
+  bath: { sky: [0x4fa8e8, 0xdaf2ff, 0xf4fbff], fog: 0xe2f4ff, hemi: [0xf4fbff, 0x8ab0c8, 1.55], sun: [0xfff8f0, 2.0], sunSprite: 0xfff8e0,
+    top: '#cfeaf5', lip: '#9fd0e6', dirt: '#7aa8c0', rock: '#8ab0c8', spike: '#bfe6f2', cloud: '#ffffff', tufts: ['#ffffff'], flowers: ['#ffffff'],
+    tree: 'round', leaves: ['#7fd0a8'], trunk: '#7a5230', weather: 'bubbles', house: '#9fd8ec' },
   bedroom: { sky: [0x3f8ae0, 0xd8eeff, 0xfff0e0], fog: 0xdcecfa, hemi: [0xf4f8ff, 0x8a8a7a, 1.55], sun: [0xfff6e8, 2.0], sunSprite: 0xfff6d8,
     top: '#8a5a3a', lip: '#6b4428', dirt: '#5a3a24', rock: '#8a7a6a', spike: '#7a6a5a', cloud: '#ffffff', tufts: ['#5ea94b'], flowers: ['#ffffff'],
     tree: 'round', leaves: ['#4fa83d'], trunk: '#7a5230', weather: 'none', house: '#7fb8e8' },
@@ -1743,8 +1752,8 @@ function addPad(x, z, top, vx, vy, vz) {
 }
 // a pad aimed at a landing spot: arcs `extra` above the higher of the two and comes down on (tx, tz)
 function addPadTo(x, z, top, tx, tz, ttop, extra = 2.5) {
-  const vy = Math.sqrt(2 * GRAV * (Math.max(top, ttop) - top + extra));
-  const t = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * GRAV * (ttop - top)))) / GRAV;
+  const g = GRAV * (G.gravK || 1), vy = Math.sqrt(2 * g * (Math.max(top, ttop) - top + extra));
+  const t = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * g * (ttop - top)))) / g;
   const k = (1 - Math.exp(-0.25 * t)) / 0.25;   // air drag (0.25/s) shortens the throw
   addPad(x, z, top, (tx - x) / k, vy, (tz - z) / k);
 }
@@ -1883,6 +1892,7 @@ function decorateIslands() {
       const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * (isl.r - 0.4);
       const x = isl.x + Math.cos(a) * rr, z = isl.z + Math.sin(a) * rr;
       if (groundHeightAt(x, z, isl.top + 30) > isl.top + 0.05) continue;
+      if ((arena.ice || []).some(c => Math.hypot(x - c.x, z - c.z) < c.r + 0.3)) continue;   // nothing grows on the ice
       dummy.position.set(x, isl.top + 0.13, z); dummy.rotation.set(rand(-0.2, 0.2), rand(0, TAU), rand(-0.2, 0.2));
       const sc = rand(0.7, 1.4); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
       tufts.setMatrixAt(ti, dummy.matrix); tufts.setColorAt(ti, col.set(pick(greens))); ti++;
@@ -2559,6 +2569,209 @@ const MAPS = [
     return spots;
   } },
 ];
+// ---- maps with a twist of their own
+function starField(n, R) {
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * TAU, s = Math.sqrt(1 - u * u); pos.set([Math.cos(a) * s * R, Math.abs(u) * R * 0.9 - R * 0.15, Math.sin(a) * s * R], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const st = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false }));
+  arenaRoot.add(st); return st;
+}
+function iceTex() {
+  return canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#cdeeff'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { c.strokeStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.4})`; c.lineWidth = 1 + Math.random() * 2; c.beginPath();
+      const x = Math.random() * w, y = Math.random() * h, a = Math.random() * TAU, l = 20 + Math.random() * 80; c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a + 0.5) * l * 0.6, y + Math.sin(a + 0.5) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+    c.strokeStyle = 'rgba(120,170,210,0.35)'; c.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) { c.beginPath(); let x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); for (let j = 0; j < 4; j++) { x += Math.random() * 40 - 20; y += Math.random() * 40 - 20; c.lineTo(x, y); } c.stroke(); }
+  });
+}
+function snowman(x, z, y = 0, k = 1) {
+  dsph(x, y + 0.7 * k, z, 0.75 * k, '#ffffff'); dsph(x, y + 1.75 * k, z, 0.52 * k, '#ffffff'); dsph(x, y + 2.5 * k, z, 0.36 * k, '#ffffff');
+  colliders.push({ t: 'cyl', x, z, r: 0.7 * k, y0: y, y1: y + 2.8 * k, kind: 'grass' });
+  const nose = mk(GEO.cone, toon('#ff8a2a'), 0.07 * k, 0.3 * k, 0.07 * k, x, y + 2.5 * k, z - 0.45 * k, arenaRoot); nose.rotation.x = -Math.PI / 2;
+  for (const sx of [-1, 1]) mk(GEO.sph, basic('#1a1210'), 0.05 * k, 0.05 * k, 0.05 * k, x + sx * 0.13 * k, y + 2.62 * k, z - 0.31 * k, arenaRoot, false);
+  for (let i = 0; i < 3; i++) mk(GEO.sph, basic('#1a1210'), 0.05 * k, 0.05 * k, 0.05 * k, x, y + (1.6 + i * 0.18) * k, z - 0.5 * k, arenaRoot, false);
+  const sc = mk(GEO.cyl, toon('#e0303a'), 0.4 * k, 0.12 * k, 0.4 * k, x, y + 2.2 * k, z, arenaRoot); 
+  mk(GEO.cyl, toon('#1a1a22'), 0.26 * k, 0.4 * k, 0.26 * k, x, y + 2.95 * k, z, arenaRoot); mk(GEO.cyl, toon('#1a1a22'), 0.4 * k, 0.04 * k, 0.4 * k, x, y + 2.76 * k, z, arenaRoot);
+}
+const TWIST_MAPS = [
+  { id: 'moon', theme: 'moon', name: 'Moon Base', desc: 'Low gravity: giant floaty jumps, dogs fly forever', grav: 0.42, build() {
+    starField(1800, 380);
+    { const earth = new THREE.Mesh(new THREE.SphereGeometry(28, 32, 24), new THREE.MeshBasicMaterial({ color: '#3f8ae8', fog: false })); earth.position.set(-140, 95, -210); arenaRoot.add(earth);
+      for (const [a, b, r] of [[0.3, 0.2, 9], [-0.5, 0.6, 7], [0.9, -0.3, 8], [-0.2, -0.7, 6]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), new THREE.MeshBasicMaterial({ color: '#5fc46a', fog: false })); l.position.set(-140 + Math.sin(a) * 22, 95 + Math.sin(b) * 22, -210 + 18); l.scale.z = 0.4; arenaRoot.add(l); } }
+    addIsland(0, 0, 15, 0, 3);
+    // craters: shallow grey dishes with a raised rim you can hop on
+    for (const [x, z, r] of [[-6, 5, 2.6], [7, -5, 2.2], [5, 8, 1.6], [-8, -6, 1.8]]) {
+      const d = mk(GEO.cyl, toon('#a3a6b2'), r, 0.02, r, x, 0.012, z, arenaRoot, false); d.receiveShadow = true;
+      mk(GEO.cyl, toon('#8f929e'), r * 0.6, 0.02, r * 0.6, x + 0.2, 0.02, z + 0.2, arenaRoot, false);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.22, 6, 24), toon('#c3c6d0')); rim.rotation.x = Math.PI / 2; rim.position.set(x, 0.05, z); rim.castShadow = true; arenaRoot.add(rim);
+    }
+    // the rocket: climb it with the pad and fight on the nose
+    fcyl(0, 0, 0, 1.3, 5.5, '#f2f2f6'); mk(GEO.cyl, toon('#e0303a'), 1.34, 0.6, 1.34, 0, 4.9, 0, arenaRoot);
+    { const nose = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.2, 20), toon('#e0303a')); nose.position.set(0, 6.6, 0); nose.castShadow = true; arenaRoot.add(nose); }
+    for (const [r, y0, y1] of [[0.95, 5.5, 6.2], [0.55, 6.2, 6.9], [0.2, 6.9, 7.6]]) colliders.push({ t: 'cyl', x: 0, z: 0, r, y0, y1, kind: 'wood' });   // the nose, in steps
+    fcyl(0, 3.8, 0, 2.7, 0.2, '#c8ccd6'); { const rail = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.06, 6, 32), toon('#8a8e9c')); rail.rotation.x = Math.PI / 2; rail.position.y = 4.35; arenaRoot.add(rail); }   // a lookout balcony round the rocket
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, f = db(Math.cos(a) * 1.5, 0, Math.sin(a) * 1.5, 0.2, 1.8, 1.1, '#e0303a'); f.rotation.y = -a; }
+    { const w = mk(GEO.cyl, basic('#7fd8ff'), 0.45, 0.06, 0.45, 0, 3.0, -1.3, arenaRoot, false); w.rotation.x = Math.PI / 2; }
+    // flag with a paw, a satellite dish, moon rocks
+    mk(GEO.cyl, toon('#d8dbe2'), 0.06, 3, 0.06, 9.5, 1.5, 3, arenaRoot); db(10.3, 2.2, 3, 1.5, 0.8, 0.05, '#2f74e0');
+    dsph(10.3, 2.6, 2.96, 0.16, '#ffffff'); for (const [ox, oy] of [[-0.25, 0.25], [0, 0.32], [0.25, 0.25]]) dsph(10.3 + ox, 2.6 + oy, 2.96, 0.07, '#ffffff');
+    fb(-10, 0, 1, 0.5, 1.6, 0.5, '#b8bcc8'); { const dish = new THREE.Mesh(new THREE.SphereGeometry(1.4, 20, 10, 0, TAU, 0, 1.1), toon('#e8eaf0')); dish.material.side = THREE.DoubleSide; dish.position.set(-10, 2.5, 1); dish.rotation.x = -2.2; arenaRoot.add(dish); }
+    for (const [x, z, sz] of [[4, 4, 0.9], [-3, -9, 1.2], [11, -6, 1.0], [-11, 8, 0.8]]) addBox(x, 0, z, sz * 1.3, sz, sz, toon('#9a9eaa'), 'grass');
+    // floating asteroids: in low gravity you can nearly jump to them
+    const rocks = [[23, 4, 4, 3], [-8, 22, 3.6, 5], [-22, -6, 4.2, 2], [6, -23, 3.4, 6.5]], spots = [];
+    rocks.forEach(([x, z, r, top], i) => {
+      addIsland(x, z, r, top, 2.4, { spawn: false });
+      const a = Math.atan2(z, x);
+      addPadTo(Math.cos(a) * 12.5, Math.sin(a) * 12.5, 0, x - Math.cos(a) * 0.8, z - Math.sin(a) * 0.8, top);
+      addPadTo(x + Math.cos(a) * 2, z + Math.sin(a) * 2, top, Math.cos(a) * 8, Math.sin(a) * 8, 0);
+      spots.push({ x: x - Math.sin(a) * 1.4, y: top, z: z + Math.cos(a) * 1.4, kind: i % 2 ? 'gold' : 'weapon' });
+    });
+    addPadTo(3.4, 3.4, 0, 1.4, 1.4, 4.0, 1.2);
+    spots.push(...[[-5, 0], [5, 0], [0, 7], [0, -7], [-9, 10], [9, 9]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: -1.9, y: 4.0, z: -0.6, kind: 'heart' }, { x: -7, y: 0, z: -2, kind: 'weapon' }, { x: 7, y: 0, z: 2, kind: 'weapon' }, { x: 12, y: 0, z: 0, kind: 'heart' });
+    return spots;
+  } },
+  { id: 'pond', theme: 'winter', name: 'Slippery Pond', desc: 'A frozen pond: dogs slide, nobody can stop', build() {
+    addIsland(0, 0, 15.5, 0, 3);
+    { const tx = iceTex(); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3, 3);
+      const ice = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshStandardMaterial({ color: '#e6f6ff', map: tx, roughness: 0.15, metalness: 0.05 }));
+      ice.rotation.x = -Math.PI / 2; ice.position.y = 0.012; ice.receiveShadow = true; arenaRoot.add(ice);
+      const edge = new THREE.Mesh(new THREE.RingGeometry(11.8, 12.3, 48), toon('#ffffff')); edge.rotation.x = -Math.PI / 2; edge.position.y = 0.016; arenaRoot.add(edge); }
+    arena.ice.push({ x: 0, z: 0, r: 12, top: 0 });
+    // a hockey goal at each end, a fishing hole, a little bench
+    for (const sz of [-1, 1]) {
+      const z = sz * 8.5, c = '#e0303a';
+      fb(-1.4, 0, z, 0.12, 1.1, 0.12, c); fb(1.4, 0, z, 0.12, 1.1, 0.12, c); db(0, 1.1, z, 2.92, 0.12, 0.12, c);
+      db(0, 0, z + sz * 0.6, 2.8, 1.1, 0.04, null, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45 }));
+    }
+    mk(GEO.cyl, basic('#1d3a5a'), 0.9, 0.02, 0.9, 4, 0.02, 3, arenaRoot, false); mk(GEO.cyl, basic('#2f5f8a'), 0.7, 0.02, 0.7, 4, 0.025, 3, arenaRoot, false);
+    mk(GEO.cyl, toon('#8a5a3a'), 0.03, 1.8, 0.03, 4.7, 0.7, 3, arenaRoot).rotation.z = 0.6;
+    // snowy shore: pines, snowmen and snowbanks to hide behind
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; addTree(Math.cos(a) * 14, Math.sin(a) * 14, 0, 0.9); }
+    snowman(-12.2, 6); snowman(12, -6.5, 0, 1.1);
+    for (const [x, z] of [[-13.4, -3], [13.3, 4], [3, 13.5], [-4, -13.4]]) { const b = dsph(x, 0, z, 1.2, '#ffffff', 0.6); colliders.push({ t: 'cyl', x, z, r: 1.1, y0: 0, y1: 0.75, kind: 'grass' }); }
+    // two snowy hills off to the side, and an igloo
+    addIsland(25, 3, 5, 1.8, 2.6, { spawn: false }); addIsland(-20, 17, 4.5, 3.2, 2.6, { spawn: false });
+    { const ig = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 12, 0, TAU, 0, Math.PI / 2), toon('#f4faff')); ig.position.set(26, 1.8, 4.5); ig.castShadow = true; arenaRoot.add(ig);
+      colliders.push({ t: 'cyl', x: 26, z: 4.5, r: 2, y0: 1.8, y1: 3.4, kind: 'grass' });
+      db(24, 1.8, 4.5, 1.2, 1.2, 1.2, '#dcefff'); }
+    addPadTo(13.4, 0.5, 0, 22, 1.5, 1.8); addPadTo(21, 4.5, 1.8, 9, 2, 0);
+    addPadTo(-10.5, 12, 0, -19, 15.5, 3.2); addPadTo(-17.5, 19.5, 3.2, -7, 8, 0);
+    return [
+      ...[[-6, 0], [6, 0], [0, -5], [0, 5], [-4, 7], [5, -7], [-13, -8], [13, 9]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: 26.5, y: 1.8, z: -0.5, kind: 'gold' }, { x: -21, y: 3.2, z: 18.5, kind: 'gold' },
+      { x: 0, y: 0, z: 0, kind: 'heart' }, { x: 13, y: 0, z: -11, kind: 'heart' },
+      { x: -8, y: 0, z: -5, kind: 'weapon' }, { x: 8, y: 0, z: 5, kind: 'weapon' }, { x: 24, y: 1.8, z: 7, kind: 'weapon' }, { x: -12, y: 0, z: 0, kind: 'weapon' },
+    ];
+  } },
+  { id: 'disco', theme: 'disco', name: 'Disco Spin', desc: 'Fight on a giant spinning record', build() {
+    const R = 13.5, W = 0.32;
+    // the record (a cylinder collider, so it can spin without moving the collision) on a turntable base
+    colliders.push({ t: 'cyl', x: 0, z: 0, r: R, y0: -1.2, y1: 0, kind: 'wood' });
+    islands.push({ x: 0, z: 0, r: R, top: 0, spawn: true, room: true });
+    { const base = new THREE.Mesh(new THREE.CylinderGeometry(R + 1.2, R + 0.6, 1.6, 48), toon('#2a2632')); base.position.y = -2.1; arenaRoot.add(base);
+      const und = new THREE.Mesh(new THREE.ConeGeometry(R * 0.7, 9, 8), flatM('#1d1830')); und.rotation.x = Math.PI; und.position.y = -7.4; arenaRoot.add(und); }
+    const rec = new THREE.Group(); arenaRoot.add(rec);
+    { const grooves = canvasTex(512, 512, (c, w, h) => {
+        c.fillStyle = '#141218'; c.fillRect(0, 0, w, h);
+        for (let r = 250; r > 70; r -= 3) { c.strokeStyle = r % 9 === 0 ? 'rgba(90,80,110,0.55)' : 'rgba(40,36,50,0.9)'; c.lineWidth = 1.2; c.beginPath(); c.arc(256, 256, r, 0, TAU); c.stroke(); }
+        const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.14)'); g.addColorStop(0.65, 'rgba(255,255,255,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(256, 256, 252, 0, TAU); c.fill();
+        c.fillStyle = '#ff4f8a'; c.beginPath(); c.arc(256, 256, 66, 0, TAU); c.fill();
+        c.fillStyle = '#ffe04f'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.fillText('WOOF', 256, 238); c.font = 'bold 20px sans-serif'; c.fillText('HITS VOL. 1', 256, 292);
+        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(256, 256, 6, 0, TAU); c.fill();
+      });
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.2, 64), [new THREE.MeshToonMaterial({ color: '#1a1820', gradientMap: gradTex }), new THREE.MeshToonMaterial({ map: grooves, gradientMap: gradTex }), new THREE.MeshToonMaterial({ color: '#1a1820', gradientMap: gradTex })]);
+      top.position.y = -0.6; top.receiveShadow = true; rec.add(top); }
+    fcyl(0, 0, 0, 0.35, 0.9, '#d8dce6');   // spindle
+    // deck islands: two speaker stacks and the tonearm you can walk out on
+    addIsland(22, -8, 5, 1.5, 2.4, { spawn: false }); addIsland(-21, 10, 5, 1.5, 2.4, { spawn: false });
+    for (const [x, z] of [[23.5, -9.5], [-22.5, 11.5]]) {
+      fb(x, 1.5, z, 2.6, 4.4, 2.2, '#1d1a24');
+      for (const [y, r] of [[2.6, 0.75], [4.6, 0.5]]) { const c = mk(GEO.cyl, toon('#3a3548'), r, 0.06, r, x, 1.5 + y - 1.5, z - 1.11, arenaRoot, false); c.rotation.x = Math.PI / 2; mk(GEO.cyl, toon('#ff4fd8'), r * 0.35, 0.08, r * 0.35, x, 1.5 + y - 1.5, z - 1.13, arenaRoot, false).rotation.x = Math.PI / 2; }
+    }
+    { // tonearm: from a pivot on the deck island out over the record
+      fcyl(19.5, 1.5, -6, 0.8, 1.2, '#c8ccd6');
+      const ax0 = 19.5, az0 = -6, ax1 = 9, az1 = 1, L = Math.hypot(ax1 - ax0, az1 - az0), ang = Math.atan2(az1 - az0, ax1 - ax0);
+      const arm = db((ax0 + ax1) / 2, 2.6, (az0 + az1) / 2, L, 0.25, 0.7, '#e0e4ec'); arm.rotation.y = -ang;
+      for (let i = 0; i <= 10; i++) { const t = i / 10, x = ax0 + (ax1 - ax0) * t, z = az0 + (az1 - az0) * t; colliders.push({ t: 'box', x0: x - 0.45, x1: x + 0.45, y0: 2.6, y1: 2.85, z0: z - 0.45, z1: z + 0.45, kind: 'wood' }); }
+      fb(ax1, 2.0, az1, 0.9, 0.6, 1.2, '#2a2632');
+    }
+    // disco ball, spotlights and a light-up dance floor on the far deck
+    const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 2), new THREE.MeshStandardMaterial({ color: '#e8e8f4', metalness: 0.9, roughness: 0.25, flatShading: true })); ball.position.set(0, 16, 0); arenaRoot.add(ball);
+    mk(GEO.cyl, basic('#888'), 0.04, 14, 0.04, 0, 25, 0, arenaRoot, false);
+    const beams = [];
+    ['#ff4fd8', '#4fd8ff', '#ffe04f', '#7dff7a'].forEach((c, i) => {
+      const b = new THREE.Mesh(new THREE.ConeGeometry(2.6, 18, 16, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      b.geometry.translate(0, -9, 0); const piv = new THREE.Group(); piv.position.set(0, 16, 0); piv.add(b); arenaRoot.add(piv); beams.push({ piv, a: i * Math.PI / 2 });
+    });
+    const tiles = [], tcol = ['#ff4fd8', '#4fd8ff', '#ffe04f', '#7dff7a', '#ff8a4f'];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const t = db(-22.5 + i * 1.5, 1.5, 7 + j * 1.5, 1.4, 0.04, 1.4, null, new THREE.MeshBasicMaterial({ color: tcol[(i + j) % 5] })); tiles.push(t); }
+    let tt = 0;
+    arena.tick = dt => {
+      const a = W * dt, c = Math.cos(a), sn = Math.sin(a);
+      rec.rotation.y += a; ball.rotation.y += dt * 0.6; tt += dt;
+      for (const b of beams) { b.piv.rotation.set(0.75 + Math.sin(tt * 0.7 + b.a) * 0.25, b.a + tt * 0.5, 0, 'YXZ'); }
+      if (Math.floor(tt * 2) !== Math.floor((tt - dt) * 2)) tiles.forEach((t, i) => t.material.color.set(tcol[(i + Math.floor(tt * 2)) % 5]));
+      for (const d of dogs) {   // the record carries every dog standing on it round and round
+        if (!d.alive || d.remote || !d.onGround || Math.abs(d.pos.y) > 0.3) continue;
+        const x = d.pos.x, z = d.pos.z; if (x * x + z * z > R * R) continue;
+        d.pos.x = x * c + z * sn; d.pos.z = -x * sn + z * c;
+        if (!d.isPlayer) d.yaw += a;
+      }
+    };
+    addPadTo(13.6 * Math.cos(-0.35), 13.6 * Math.sin(-0.35) + 0.5, 0, 19, -9.5, 1.5); addPadTo(19, -5, 1.5, 7, -2, 0);
+    addPadTo(-17.5, 8, 1.5, -6, 3, 0);
+    return [
+      ...[[-5, 0], [5, 0], [0, 6], [0, -6], [-8, -6], [8, 6], [-9, 7], [9, -7]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: 21, y: 1.5, z: -6, kind: 'gold' }, { x: -20, y: 1.5, z: 9, kind: 'gold' },
+      { x: 3, y: 0, z: 3, kind: 'heart' }, { x: -21, y: 1.5, z: 12.5, kind: 'heart' },
+      { x: -6, y: 0, z: -4, kind: 'weapon' }, { x: 6, y: 0, z: 4, kind: 'weapon' }, { x: 13.5, y: 2.85, z: -2.4, kind: 'weapon' }, { x: 24, y: 1.5, z: -5, kind: 'weapon' },
+    ];
+  } },
+  { id: 'bath', theme: 'bath', name: 'Bubble Bath', desc: 'Bathroom brawl: the bubbly tub is a trampoline', build() {
+    addRoom({ x: 0, z: 0, w: 26, d: 22, floor: 'tile', tint: '#eef8fc', wall: '#bfe6f2', trim: '#ffffff', walls: 'nw', wallH: 6.5, side: '#dfeff6', band: '#7aa8c0' });
+    // the tub along the north wall: a rim you can run on, bubbly water that bounces you sky high
+    const tub = '#fbfdff', tx = -2, tz = -7.4, tw = 11, td = 5.2, th = 1.6;
+    fb(tx, 0, tz - td / 2 + 0.25, tw, th, 0.5, tub); fb(tx, 0, tz + td / 2 - 0.25, tw, th, 0.5, tub);
+    fb(tx - tw / 2 + 0.25, 0, tz, 0.5, th, td, tub); fb(tx + tw / 2 - 0.25, 0, tz, 0.5, th, td, tub);
+    addBox(tx, 0, tz, tw - 1, 0.7, td - 1, new THREE.MeshToonMaterial({ color: '#8fd6f2', transparent: true, opacity: 0.85, gradientMap: gradTex }), 'wood');
+    for (let i = 0; i < 4; i++) { const x = tx - 3.6 + i * 2.4; pads.push({ x, z: tz, top: 0.7, r: 1.6, v: new V3(0, 17, 0), grp: new THREE.Group(), arrow: new THREE.Object3D(), anim: 0 }); }
+    for (let i = 0; i < 46; i++) { const x = tx + rand(-4.6, 4.6), z = tz + rand(-1.9, 1.9), r = rand(0.22, 0.55);
+      const b = mk(GEO.sph, new THREE.MeshToonMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, gradientMap: gradTex }), r, r * 0.85, r, x, 0.75 + r * 0.4, z, arenaRoot, false); }
+    // taps and a shower head
+    fcyl(tx + 4.6, th, tz - 2.3, 0.15, 1.0, '#c8ccd6', false); { const sp = mk(GEO.cyl, toon('#c8ccd6'), 0.12, 0.9, 0.12, tx + 4.6, th + 1.0, tz - 1.9, arenaRoot); sp.rotation.x = Math.PI / 2; }
+    // a giant rubber duck to climb
+    dsph(5.5, 1.1, 2, 1.5, '#ffd23f', 0.8); dsph(5.5, 2.6, 1.2, 0.9, '#ffd23f');
+    { const bk = mk(GEO.sph, toon('#ff8a2a'), 0.45, 0.2, 0.55, 5.5, 2.45, 0.35, arenaRoot); for (const sx of [-1, 1]) { mk(GEO.sph, basic('#1a1210'), 0.12, 0.14, 0.1, 5.5 + sx * 0.42, 2.85, 0.6, arenaRoot, false); mk(GEO.sph, basic('#ffffff'), 0.04, 0.04, 0.04, 5.5 + sx * 0.42 + 0.03, 2.9, 0.53, arenaRoot, false); } }
+    colliders.push({ t: 'cyl', x: 5.5, z: 2, r: 1.45, y0: 0, y1: 2.0, kind: 'wood' });
+    // toilet, sink counter with a mirror, towel rack and a bath mat
+    fb(10.5, 0, -8.8, 1.2, 1.1, 1.6, '#ffffff'); fb(10.5, 1.1, -9.6, 1.4, 1.7, 0.6, '#ffffff'); db(10.5, 1.1, -8.7, 1.25, 0.08, 1.5, '#e8eef2');
+    fb(-11.6, 0, 1.5, 1.8, 2.2, 5.5, '#9fc8d8'); db(-11.6, 2.2, 1.5, 1.9, 0.12, 5.6, '#ffffff');
+    db(-11.8, 2.32, 1.5, 0.6, 0.25, 1.4, '#e8eef2'); fcyl(-12.3, 2.32, 2.6, 0.08, 0.7, '#c8ccd6', false);
+    db(-12.7, 3.2, 1.5, 0.08, 2.4, 3.8, null, basic('#d8f2ff')); db(-12.65, 3.2, 1.0, 0.06, 2.0, 0.5, null, basic('#f4fcff'));
+    [['#ff7bd5', -11.2, 0.2], ['#7fe0ff', -11.4, 3.4], ['#8fe06a', -11.0, 3.9]].forEach(([c, x, z]) => fcyl(x, 2.32, z, 0.22, 0.75, c));
+    db(-4, 0.01, 4, 4.5, 0.03, 2.6, '#7fd0e8'); db(-4, 0.02, 4, 3.9, 0.03, 2.0, '#a8e2f2');
+    fb(2, 0, -10.4, 0.12, 3.2, 0.12, '#c8ccd6'); fb(5, 0, -10.4, 0.12, 3.2, 0.12, '#c8ccd6'); db(3.5, 2.9, -10.3, 3.2, 0.1, 0.1, '#c8ccd6'); db(3.5, 1.6, -10.25, 2.6, 1.3, 0.08, '#ff9fb8');
+    addWindow(6, 3.2, -10.75, 3, 2.2);
+    // side islets: a soap dish with a giant soap bar, and a laundry basket
+    islet(22, -2, 8, 8, 1.5, 'tile', '#eef8fc', '#dfeff6', '#7aa8c0');
+    fb(22, 1.5, -2, 4.2, 0.6, 2.6, '#ff9fd0'); db(22, 2.1, -2, 3.8, 0.12, 2.2, '#ffc4e4');
+    islet(-3, 20, 8, 7, 2.5, 'tile', '#eef8fc', '#dfeff6', '#7aa8c0');
+    { const bk = fcyl(-5, 2.5, 21, 1.6, 2.0, '#d8b888'); dsph(-5, 4.5, 21, 1.3, '#ff7b6b', 0.5); dsph(-4.4, 4.6, 20.6, 0.8, '#6fc8ff', 0.5); }
+    addPadTo(10.5, 6.5, 0, 20.5, 0, 1.5); addPadTo(24.8, 0.5, 1.5, 8, 7.5, 0);
+    addPadTo(-2, 8.6, 0, -1, 19, 2.5); addPadTo(1.2, 22.5, 2.5, 4, 7.5, 0);
+    return [
+      ...[[-4, 1], [-8, 7], [2, 6], [9, 3], [-1, -2], [6, -3], [-8, -2]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: tx, y: th, z: tz - td / 2 + 0.25, kind: 'gold' }, { x: 22, y: 2.22, z: -2, kind: 'gold' }, { x: -1, y: 2.5, z: 19, kind: 'gold' },
+      { x: 5.5, y: 2.0, z: 2, kind: 'heart' }, { x: -11.6, y: 2.32, z: -0.5, kind: 'heart' },
+      { x: -7, y: 0, z: 3, kind: 'weapon' }, { x: 10, y: 0, z: -2, kind: 'weapon' }, { x: tx - 5.2, y: th, z: tz, kind: 'weapon' }, { x: 0, y: 2.5, z: 22, kind: 'weapon' },
+    ];
+  } },
+];
+MAPS.push(...TWIST_MAPS);
 MAPS.push(...HOUSE_MAPS);
 const arena = { map: null };
 function disposeTree(root) { root.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); }); }
@@ -2569,6 +2782,7 @@ function loadMap(id) {
   scene.remove(arenaRoot); disposeTree(arenaRoot);
   arenaRoot = new THREE.Group(); scene.add(arenaRoot);
   colliders.length = 0; islands.length = 0; pads.length = 0; pickups.length = 0;
+  G.gravK = M.grav || 1; arena.ice = []; arena.tick = null;
   applyTheme(THEMES[M.theme] || THEMES.meadow);
   const spots = M.build();
   decorateIslands();
@@ -3607,12 +3821,16 @@ function updateRecovery(d) {
   else d.recovMax = Math.max(d.recovMax, budget);   // knocked even farther? you get the extra shots you need
   d.recovDist = dist;
 }
+function onIce(d) {
+  for (const z of arena.ice || []) if (Math.hypot(d.pos.x - z.x, d.pos.z - z.z) < z.r && Math.abs(d.pos.y - z.top) < 0.35) return true;
+  return false;
+}
 function stepDog(d, dt) {
   const s = d.stats, sp = s.speed * (d.slowT > 0 ? 0.65 : 1) * (d.isPlayer ? 1 - G.adsK * 0.4 : 1);   // Brain Freeze slows you; so does aiming
   const wx = d.wish.x, wz = d.wish.z;
   if (d.onGround) {
     const vh = Math.hypot(d.vel.x, d.vel.z);
-    const k = vh > sp * 1.25 ? 3.2 : 14;
+    const k = onIce(d) ? 0.9 : vh > sp * 1.25 ? 3.2 : 14;   // ice: you keep sliding
     const a = 1 - Math.exp(-k * dt);
     d.vel.x += (wx * sp - d.vel.x) * a; d.vel.z += (wz * sp - d.vel.z) * a;
   } else {
@@ -3637,7 +3855,7 @@ function stepDog(d, dt) {
     burst(tmpA.set(d.pos.x, d.pos.y, d.pos.z), 12, '#ffffff', 4, 0.1, 0.4, 2);
     Sound.jump({ vol: 0.8 }); Sound.pad({ vol: 0.25 });
   }
-  d.vel.y -= GRAV * dt * (d.vel.y < 0 ? 1 - s.floaty : 1);   // Floaty Ears
+  d.vel.y -= GRAV * (G.gravK || 1) * dt * (d.vel.y < 0 ? 1 - s.floaty : 1);   // Floaty Ears (and the Moon)
   const spd = d.vel.length();
   const n = Math.min(8, Math.max(1, Math.ceil(spd * dt / 0.25)));
   const h = dt / n;
@@ -3975,6 +4193,7 @@ function update(dt) {
   for (const p of pads) { p.anim = Math.max(0, p.anim - dt * 3); p.grp.scale.y = 1 - p.anim * 0.5; p.arrow.position.y = 0.9 + Math.sin(G.time * 4 + p.x) * 0.12; p.arrow.rotation.y += dt * 2; }
   // fx
   updateRockets(dt); updateDiscs(dt);
+  if (arena.tick) arena.tick(dt);
   updateWeather(dt);
   updateParticles(dt); updateTracers(dt); updateFlashes(dt); updateCasings(dt);
   for (const n of G.nums) { n.t -= dt; n.p.y += n.vy * dt; n.vy *= Math.exp(-2 * dt); }
@@ -4345,7 +4564,7 @@ function renderPortrait(i, t, moving) {
 }
 const previews = [];
 const hexCol = n => '#' + n.toString(16).padStart(6, '0');
-const MAP_ICONS = { pugrooms: '🟨', attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵' };
+const MAP_ICONS = { moon: '🌕', pond: '⛸️', disco: '🪩', bath: '🛁', pugrooms: '🟨', attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵' };
 function buildMenu() {
   const gridEl = $('breedGrid'); gridEl.innerHTML = '';
   BREEDS.forEach((b, i) => {
