@@ -498,7 +498,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('doggyShotgun3d.' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
 };
 const $ = id => document.getElementById(id);
-const SET_DEFAULTS = { sens: 1, invertY: false, fov: 80, fovKick: true, volume: 100, shake: 100, bob: true, quality: 'high' };
+const SET_DEFAULTS = { sens: 1, invertY: false, fov: 80, fovKick: true, volume: 100, shake: 100, bob: true, quality: 'high', pip: true };
 const SET = Object.assign({}, SET_DEFAULTS, store.get('settings', {}));
 function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
@@ -4227,6 +4227,52 @@ function syncDogVisuals(dt) {
     if (m.wpn.spin) m.wpn.spin.rotation.z += dt * (d.spinT > 0 ? 28 : 2);
   }
 }
+// ---- third-person mini view (top-left): a little chase cam that shows your own dog
+const tpCam = new THREE.PerspectiveCamera(58, 1.6, 0.05, 700);
+tpCam.rotation.order = 'YXZ';
+tpCam.layers.enable(1);   // layer 1 = your own dog (hidden from the first-person camera)
+const tpHead = new THREE.Vector3(), tpWant = new THREE.Vector3(), tpDir = new THREE.Vector3(), tpLook = new THREE.Vector3();
+let tpLive = false;
+function pipRect() { const w = Math.round(clamp(vw * 0.22, 170, 300)); return { x: 14, y: 22, w, h: Math.round(w * 0.62) }; }
+function pipOn() { return !!(SET.pip && P && !G.attract && P.alive && ['countdown', 'playing', 'ending', 'paused'].includes(G.state)); }
+function renderPip(dt) {
+  if (!pipOn()) { tpLive = false; return; }
+  const r = pipRect();
+  // sit behind and above the dog; tilt with your aim a little
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  const a = clamp(0.3 - P.pitch * 0.45, -0.05, 1.0), dist = 2.7;
+  tpHead.set(P.pos.x, P.pos.y + P.m.bodyY + 0.45, P.pos.z);
+  tpDir.set(-fx * Math.cos(a), Math.sin(a), -fz * Math.cos(a));
+  const hit = rayWorld(tpHead, tpDir, dist);     // don't go through walls
+  const d = hit.col ? Math.max(0.6, hit.t - 0.3) : dist;
+  tpWant.copy(tpHead).addScaledVector(tpDir, d);
+  if (!tpLive || tpCam.position.distanceTo(tpWant) > 8) tpCam.position.copy(tpWant);
+  else tpCam.position.lerp(tpWant, Math.min(1, dt * 14));
+  tpLive = true;
+  tpLook.set(tpHead.x + fx * 1.3, tpHead.y - 0.2 + Math.sin(P.pitch) * 1.0, tpHead.z + fz * 1.3);
+  tpCam.lookAt(tpLook);
+  const asp = r.w / r.h; if (tpCam.aspect !== asp) { tpCam.aspect = asp; tpCam.updateProjectionMatrix(); }
+  const y = vh - r.y - r.h;
+  renderer.setScissorTest(true);
+  renderer.setScissor(r.x, y, r.w, r.h); renderer.setViewport(r.x, y, r.w, r.h);
+  renderer.shadowMap.autoUpdate = false;   // reuse the shadows from the main view
+  renderer.clear();
+  renderer.render(scene, tpCam);
+  renderer.shadowMap.autoUpdate = true;
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, vw, vh);
+}
+function drawPipFrame(c) {
+  if (!pipOn()) return;
+  const r = pipRect();
+  c.clearRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
+  c.lineWidth = 4; c.strokeStyle = 'rgba(25,18,10,0.85)'; rr(c, r.x - 1, r.y - 1, r.w + 2, r.h + 2, 6); c.stroke();
+  c.lineWidth = 2; c.strokeStyle = '#ffd23f'; rr(c, r.x - 3, r.y - 3, r.w + 6, r.h + 6, 8); c.stroke();
+  c.font = `12px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  const tw = c.measureText('YOU').width + 14;
+  c.fillStyle = 'rgba(255,190,60,0.9)'; rr(c, r.x + 6, r.y + r.h - 24, tw, 18, 6); c.fill();
+  otext(c, 'YOU', r.x + 13, r.y + r.h - 15, '#fff', 3);
+}
+
 let camOrbit = 0;
 function updateCamera(dt) {
   if (P && !G.attract) {
@@ -4333,6 +4379,7 @@ function drawHUD() {
     otext(c, n.text, sp.x, sp.y, n.color, 4);
   }
   c.globalAlpha = 1;
+  drawPipFrame(c);   // after the world labels, so they don't spill over the mini view
   const cx = vw / 2, cy = vh / 2;
   // damage direction indicators
   for (const di of G.dmgInd) {
@@ -4853,6 +4900,7 @@ const SET_ROWS = [
   { k: 'volume', label: '🔊 Volume', type: 'range', min: 0, max: 150, step: 5, fmt: v => v + '%' },
   { k: 'shake', label: '📳 Screen shake', type: 'range', min: 0, max: 150, step: 10, fmt: v => v + '%' },
   { k: 'bob', label: '🔫 Gun bob', type: 'toggle' },
+  { k: 'pip', label: '📺 Third-person mini view', type: 'toggle' },
   { k: 'quality', label: '✨ Graphics', type: 'seg', opts: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] },
 ];
 function applySettings() {
@@ -5683,6 +5731,7 @@ function frame(now) {
   renderer.clear();
   renderer.render(scene, camera);
   if (P && !G.attract && P.alive && G.state !== 'results') { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+  renderPip(dt);
   drawHUD();
   requestAnimationFrame(frame);
 }
