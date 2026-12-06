@@ -325,6 +325,7 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
       <div class="how"><span class="hi">🔫</span><span>Glowing pads give <b>bonus weapons</b> (guns &amp; melee): <kbd>1</kbd>–<kbd>8</kbd>, wheel or <kbd>Q</kbd> to switch</span></div>
       <div class="how"><span class="hi">🎯</span><span>Hold <b>right-click</b> to aim any gun · <b>Two-Gun</b> mode: pick 2 weapons, play with only those</span></div>
       <div class="how"><span class="hi">⭐</span><span>Level up, pick upgrades with <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></span></div>
+      <div class="how"><span class="hi">👻</span><span><b>Weimaraner</b>: <kbd>E</kbd> to turn invisible for 9s (win 5 matches to unlock) — your next hit is an <b>ambush</b></span></div>
       <div class="how"><span class="hi">⌨️</span><span><kbd>Tab</kbd> scores · <kbd>F</kbd> auto-fire · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute</span></div>
     </div>
   </div>
@@ -625,6 +626,7 @@ const Sound = {
   dodge() { if (!this.ok()) return; this.noise(0.12, 0.25, 'bandpass', 900, 3000, 0, 2); },
   tink(o) { if (!this.ok() || !this.throttle('tink', 70) || (o && o.vol < 0.1)) return; const d = this.out(o); this.tone('triangle', rand(2600, 3400), null, 0.04, 0.04, 0, d); },
   whistle(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.tone('sine', 1700, 260, 1.1, 0.22, 0, d); },
+  cloak(on, o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.noise(0.4, 0.3, 'bandpass', on ? 3000 : 600, on ? 400 : 3000, 0, 3, d); this.tone('sine', on ? 900 : 300, on ? 200 : 1100, 0.35, 0.12, 0, d); },
   twinkle() { if (!this.ok()) return; [1568, 2093, 2637, 3136].forEach((f, i) => this.tone('sine', f, null, 0.14, 0.11, i * 0.06)); },
   poof(o) { if (!this.ok() || (o && o.vol < 0.05)) return; const d = this.out(o); this.noise(0.35, 0.5, 'lowpass', 2500, 200, 0, 1, d); this.tone('square', 300, 80, 0.25, 0.15, 0, d); },
   bark() {
@@ -718,6 +720,11 @@ const BREEDS = [
     bean: { prof: 'bell', w: 1.14, h: 1.12, d: 1.0, eB: 0.55, eT: 0.85, eyeY: 0.72, muzY: 0.52, eyeX: 0.18 }, ear: 'floppy', earS: [0.9, 0.75, 0.9], tail: 'straight', pattern: 'mastiff',
     wrinkles: true, jowls: 'big', droopy: true, snoutK: 1.15, eyeK: 0.9, size: 1.04,
     apply: s => { s.armor *= 0.75; s.weight *= 1.2; s.speed *= 0.88; s.hitR *= 1.08; } },
+  // the "Grey Ghost": silver coat + stealthy, cat-like hunting; owners say they vanish into foggy fields
+  { name: 'Weimaraner', perk: 'Grey Ghost: press E to turn invisible for 9s · +8% Speed', coat: '#a29e97', light: '#c6c2bb', earCol: '#6e6a63', muz: '#b9b4ac', eye: '#d4a64a', earSplay: 0.32,
+    bean: { prof: 'bullet', w: 0.76, h: 1.12, d: 0.8, eB: 0.6, eT: 1.35, eyeY: 0.68, muzY: 0.52, eyeX: 0.2 }, ear: 'long', earS: [1.7, 1.35, 1.15], tail: 'stub', legH: 0.15, snoutK: 1.35, size: 0.92,
+    cloak: true,
+    apply: s => { s.speed *= 1.08; } },
 ];
 const UPGRADES = [
   { id: 'pellets', name: 'More Pellets', icon: '💥', desc: '+2 pellets per blast', max: 8, apply: s => { s.pellets += 2; s.spread += 0.008; } },
@@ -802,7 +809,7 @@ const G = {
   state: 'loading', attract: true, time: 0, left: 180, koLimit: 15, countT: 0, endT: 0,
   bots: store.get('bots', 5), diff: store.get('diff', 'normal'), len: store.get('len', 180), map: store.get('map', 'random'),
   breedIdx: clamp(store.get('breed', 0) | 0, 0, BREEDS.length - 1), autoFire: !!store.get('puppy', false), pup: false, shake: 0, hurt: 0, hitT: 0, hitKO: false,
-  feed: [], center: null, choices: null, best: store.get('best', 0) | 0, lockGrace: 0, allowUnlocked: false, lockNeverWorked: true,
+  feed: [], center: null, choices: null, best: store.get('best', 0) | 0, wins: store.get('wins', 0) | 0, winCounted: false, lockGrace: 0, allowUnlocked: false, lockNeverWorked: true,
   showBoard: false, nextId: 1, fallHintT: 0, dmgInd: [], nums: [], winner: null, menuT: 0,
   arms: store.get('arms', 'classic') === 'loadout' ? 'loadout' : 'classic', loadout: validLoadout(store.get('loadout', null)), armsNow: 'classic', adsK: 0, adsZoom: 1,
   gmode: ['ko', 'race', 'hill'].includes(store.get('gmode', 'ko')) ? store.get('gmode', 'ko') : 'ko', gmodeNow: 'ko', hillGoal: 60
@@ -1303,6 +1310,7 @@ function buildDog(b, pup = PUPPY) {
     } else if (type === 'floppy' || type === 'long') {
       const a = hitOn(probe, sx * 6, pill ? S.r * 1.45 : H * 0.8, pill ? earZ : 0.02, -sx, 0, 0);
       p.position.copy(a.p); p.scale.set(eS[0], eS[1], eS[2]);
+      if (b.earSplay) p.rotation.z = sx * b.earSplay;   // hang a little clear of the head (Weimaraner)
       const L = type === 'long' ? 0.27 : 0.18;
       const e = part(DGEO.ball, eM, p, sx * 0.03 * k, -L * 0.62 * k, 0); e.scale.set(0.055 * k, L * k, 0.12 * k); e.rotation.z = sx * 0.16;
     } else if (type === 'spaniel') {   // big, long, feathered floppy ears that frame the face
@@ -3148,6 +3156,7 @@ const vmSun = new THREE.DirectionalLight(0xffffff, 1.6); vmSun.position.set(1, 2
 const vm = { root: new THREE.Group(), kick: 0, roll: 0, pump: 0, bobT: 0, swayX: 0, swayY: 0, flash: null, flashT: 0, paws: [], pumpMesh: null, pumpZ: -0.3, vs: 1 };
 vmCam.add(vm.root);
 function buildViewmodel(b) {
+  vm.cloaked = false;
   while (vm.root.children.length) vm.root.remove(vm.root.children[0]);
   const gun = new THREE.Group(); vm.root.add(gun); vm.gun = gun;
   const wid = (P && P.weapon) || 'shotgun', vs = ({ rocket: 0.78, blaster: 1.0, sniper: 1.15, minigun: 1.15, stick: 1.0, bat: 0.95, mallet: 0.95 }[wid] || 1.36) * (PUPPY ? 0.8 : 1);
@@ -3257,7 +3266,7 @@ function spawnDog(d) {
   else if (d.isPlayer) { for (const id in d.inv) d.inv[id] = WEAPONS[id].ammo; setWeapon(d, d.weapon); }   // you keep your guns (refilled) after a fall
   else if (d.loadout) applyLoadout(d, d.loadout);                                                 // Two-Gun bots keep their pair
   else { d.inv = { shotgun: Infinity }; setWeapon(d, 'shotgun'); }                                // bots drop theirs
-  d.offMap = false; d.recovUsed = 0;
+  d.offMap = false; d.recovUsed = 0; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0;
   d.alive = true; d.pct = 0; d.stunT = 0; d.airShots = 0; d.shieldT = 2; d.onGround = true; d.airT = 0;
   d.lastHitBy = null; d.lastHitT = -99; d.tumble.x = d.tumble.z = d.tumble.vx = d.tumble.vz = 0;
   d.m.root.visible = true;
@@ -3361,6 +3370,7 @@ function shoot(d) {
   if (d.weapon === 'minigun') { delay = w.slowDelay + (w.delay - w.slowDelay) * d.mgSpin; d.mgSpin = Math.min(1, d.mgSpin + 0.09); }
   d.fireCd = isSG ? Math.max(0.14, s.baseDelay / s.fireRate) : Math.max(0.045, delay / s.fireRate);
   d.lastFire[d.weapon] = G.time; d.fs = (d.fs || 0) + 1;
+  if (d.cloakT > 0) uncloak(d, 'shot');
   d.shieldT = 0; d.spinT = 0.25;
   const dmgK = s.damage / 6 * s.dmgMult, kbK = s.knockback;
   const dir = aimDir(d, tmpD);
@@ -3652,7 +3662,7 @@ function explode(p, owner, w) {
 function applyHit(att, tg, a) {
   if (!tg.alive || ally(att, tg)) return;   // party teams: no friendly fire
   if (tg.shieldT > 0) { Sound.shield(spatial(tg.pos)); burst(a.point, 4, '#8fe6ff', 3, 0.05, 0.3, 0); return; }
-  if (tg.remote) { netRemoteHit(att, tg, a); return; }
+  if (tg.remote) { if (att.ambushT > 0) { a.dmg *= 1.3; a.kb *= 1.35; addNum(tmpB.set(a.point.x, a.point.y + 0.8, a.point.z), '👻 AMBUSH!', '#d6ecff', 22); } netRemoteHit(att, tg, a); return; }
   if (tg.stats.boneShield > 0 && tg.boneCd <= 0) {   // Bone Shield eats the whole hit
     tg.boneCd = 10 - tg.stats.boneShield * 2;
     addNum(a.point, 'BONK! 🦴', '#fff3c4', 22); burst(a.point, 10, '#fff8e7', 4, 0.09, 0.4, 2);
@@ -3665,6 +3675,8 @@ function applyHit(att, tg, a) {
     return;
   }
   a.dir.normalize();
+  if (att.ambushT > 0) { a.dmg *= 1.3; a.kb *= 1.35; addNum(tmpB.set(a.point.x, a.point.y + 0.8, a.point.z), '👻 AMBUSH!', '#d6ecff', 22); }
+  if (tg.cloakT > 0) uncloak(tg, 'hit');
   const dmg = a.dmg;
   const launch = Math.max(launchOf(tg), a.minLaunch || 0);   // knockback uses build-up from BEFORE this hit
   tg.pct += dmg; att.dmgDealt += dmg;   // no health: every hit just makes you easier to launch
@@ -3739,7 +3751,7 @@ function addNum(p, text, color, size) {
 }
 function KO(victim, how) {
   if (!victim.alive) return;
-  victim.alive = false; victim.deaths++; victim.respawnT = 3;
+  victim.alive = false; victim.deaths++; victim.respawnT = 3; victim.cloakT = 0;
   const recent = victim.lastHitBy && victim.lastHitBy !== victim && (G.net || G.time - victim.lastHitT < (victim.lastHitBy.isPlayer || victim.lastHitBy.human ? 12 : 7));   // your hits count for longer; online, whoever hit you last this life gets the KO
   const killer = (how === 'blast' || recent) ? victim.lastHitBy : null;
   if (G.net) { victim.lk = killer ? killer.nid : ''; victim.kh = how; if (killer && killer.nid) victim.kb[killer.nid] = (victim.kb[killer.nid] || 0) + 1; }
@@ -3950,6 +3962,7 @@ function updateAI(d, dt, canShoot) {
     let best = null, bs = Infinity;
     for (const o of dogs) {
       if (o === d || !o.alive || ally(d, o)) continue;
+      if (cloaked(o) && o.pos.distanceTo(d.pos) > 3.5) continue;   // can't target what you can't see
       let sc = o.pos.distanceTo(d.pos);
       if (o === d.lastHitBy && G.time - d.lastHitT < 5) sc -= 10;
       sc -= Math.min(o.pct, 150) / 150 * 7;
@@ -3961,8 +3974,10 @@ function updateAI(d, dt, canShoot) {
     if (best !== ai.target) ai.react = D.react * rand(0.7, 1.4) * (best && best.isPlayer ? 1.6 : 1);   // slower to draw on you
     ai.target = best;
   }
+  if (ai.target && cloaked(ai.target) && ai.target.pos.distanceTo(d.pos) > 3.5) { ai.target = null; ai.retarget = rand(0.6, 1.2); }   // lost them
   const tg = ai.target;
   const wish = d.wish.set(0, 0, 0);
+  if (d.b.cloak && !(d.cloakT > 0) && !(d.cloakCd > 0) && (d.pct > 75 || (tg && Math.random() < dt * 0.35))) tryCloak(d);
   const groundBelow = groundHeightAt(d.pos.x, d.pos.z, d.pos.y + 0.5);
   // ---- Recovery: off the edge with nothing below -> steer back, rocket-jump with the shotgun
   if (!d.onGround && (groundBelow === -Infinity || groundBelow < d.pos.y - 8)) {
@@ -4008,7 +4023,7 @@ function updateAI(d, dt, canShoot) {
     if (!ai.los) { wish.x += -uz * ai.strafe; wish.z += ux * ai.strafe; }
     const angErr = Math.abs(wrapA(Math.atan2(-tx, -tz) - d.yaw)) + Math.abs(Math.atan2(ty, Math.hypot(tx, tz)) - d.pitch) * 0.5;
     const maxD = W.aiRange || 19, tol = D.fireAng + (W.spread !== undefined ? W.spread : s.spread) + (W.cone ? 0.35 : 0) + (W.melee ? W.angle * 0.8 : 0);
-    if (canShoot && ai.react <= 0 && ai.los && dist < maxD && angErr < tol && d.fireCd <= 0 && tg.shieldT <= 0) {
+    if (canShoot && ai.react <= 0 && ai.los && dist < maxD && angErr < tol && d.fireCd <= 0 && tg.shieldT <= 0 && !(d.cloakT > 0 && dist > 6)) {   // cloaked: sneak in close first
       if (Math.random() > D.hesit * dt * 10) shoot(d);
     }
   } else {
@@ -4056,6 +4071,55 @@ function updateAI(d, dt, canShoot) {
   ai.stuckT = (wl > 0.3 && hs < 1 && d.onGround) ? ai.stuckT + dt : 0;
   if (ai.jumpT <= 0 || ai.stuckT > 0.35) { d.jumpBuf = 0.15; ai.jumpT = rand(1.5, 4.5) / ai.personality; ai.stuckT = 0; }
 }
+
+// ============================================================
+// Weimaraner: the Grey Ghost cloak (E). Invisible for a bit; shooting or getting hit reveals you,
+// and your first hit out of the cloak is an AMBUSH (+30% damage, +35% knockback)
+// ============================================================
+const CLOAK_DUR = 9, CLOAK_CD = 12, WINS_TO_CLOAK = 5;
+const cloakUnlocked = () => (G.wins | 0) >= WINS_TO_CLOAK;   // you earn it: win 5 matches in any mode (bots always have theirs)
+// a win counts once per match; returns a note when this one unlocks the cloak
+function recordWin(won) {
+  if (!won || G.winCounted) return G.winNote || '';   // results can be redrawn: keep the same note
+  G.winCounted = true;
+  const was = cloakUnlocked();
+  G.wins = (G.wins | 0) + 1; store.set('wins', G.wins);
+  G.winNote = !was && cloakUnlocked() ? '👻 INVISIBILITY CLOAK UNLOCKED for the Weimaraner!' : '';
+  return G.winNote;
+}
+const winsLine = () => G.wins + (cloakUnlocked() ? '' : `  (cloak at ${WINS_TO_CLOAK})`);
+const CLOAK_MAT = new THREE.MeshBasicMaterial({ color: 0xd6ecff, transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending });
+const CLOAK_VM = new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.28, depthWrite: false });   // your own paws: see-through but still there
+function tryCloak(d) {
+  if (d.isPlayer && d.b.cloak && !cloakUnlocked()) {
+    if (Sound.throttle('cloakNo', 500)) { Sound.click(); G.center = { text: '🔒 CLOAK LOCKED', sub: `Win ${WINS_TO_CLOAK} matches in any mode to unlock it (${G.wins | 0}/${WINS_TO_CLOAK})`, t: 1.6 }; }
+    return;
+  }
+  if (!d.b.cloak || !d.alive || d.cloakT > 0 || d.cloakCd > 0) {
+    if (d.isPlayer && d.b.cloak && d.cloakCd > 0 && Sound.throttle('cloakNo', 500)) { Sound.click(); G.center = { text: '👻 CLOAK RECHARGING…', sub: Math.ceil(d.cloakCd) + 's', t: 0.8 }; }
+    return;
+  }
+  d.cloakT = CLOAK_DUR; d.cloakCd = CLOAK_CD;
+  burst(tmpA.set(d.pos.x, d.pos.y + d.m.bodyY, d.pos.z), 16, '#dfe9f2', 4, 0.09, 0.5, -1);
+  Sound.cloak(true, d.isPlayer ? { vol: 1 } : spatial(d.pos));
+  if (d.isPlayer) G.center = { text: '👻 CLOAKED', sub: 'Your next hit is an AMBUSH', t: 1.2 };
+}
+function uncloak(d, why) {
+  if (!(d.cloakT > 0)) return;
+  d.cloakT = 0;
+  if (why === 'shot') d.ambushT = 0.5;   // the shot that breaks the cloak gets the bonus
+  burst(tmpA.set(d.pos.x, d.pos.y + d.m.bodyY, d.pos.z), 12, '#dfe9f2', 3, 0.08, 0.4, -1);
+  Sound.cloak(false, d.isPlayer ? { vol: 1 } : spatial(d.pos));
+}
+// how it looks: swap every mesh to a faint shimmer (and back), no shadow while hidden
+function setCloakLook(root, on, mat = CLOAK_MAT) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (on) { if (o.userData.mat0 === undefined) { o.userData.mat0 = o.material; o.userData.cs0 = o.castShadow; } o.material = mat; o.castShadow = false; }
+    else if (o.userData.mat0 !== undefined) { o.material = o.userData.mat0; o.castShadow = o.userData.cs0; delete o.userData.mat0; delete o.userData.cs0; }
+  });
+}
+const cloaked = d => d.cloakT > 0;
 
 // ============================================================
 // Game modes (solo): KO Brawl, Weapon Race, King of the Hill
@@ -4197,7 +4261,7 @@ function startMatch(playerBreed) {
   particles.length = 0; casings.length = 0; clearRockets();
   G.feed = []; G.nums = []; G.dmgInd = []; G.center = null; G.deathMsg = null; G.choices = null; G.winner = null;
   G.time = 0; G.left = G.len; G.shake = 0; G.hurt = 0;
-  G.net = false; G.netPaused = false; G.netMode = null; G.koLimit = 15;
+  G.net = false; G.netPaused = false; G.netMode = null; G.koLimit = 15; G.winCounted = false; G.winNote = '';
   G.gmodeNow = playerBreed !== null && GAME_MODES[G.gmode] ? G.gmode : 'ko';
   const others = shuffle([...BREEDS.keys()].filter(i => i !== playerBreed));
   const names = shuffle(NAMES.slice());
@@ -4243,12 +4307,13 @@ function showResults() {
   const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
   $('resTitle').textContent = place === 1 ? '🏆 TOP DOG!' : ord(place).toUpperCase() + ' PLACE';
   $('resSub').textContent = place === 1 ? 'Who\'s a good dog? YOU are.' : place <= 3 ? 'So close! Fetch the crown next time.' : 'Ruff match. Shake it off and go again!';
+  const unl = recordWin(place === 1); if (unl) $('resSub').textContent += '  ·  ' + unl;
   const rows = ['<div class="row head"><span>#</span><span></span><span>Dog</span><span class="num2">KOs</span><span class="num2">Falls</span><span class="num2">Lvl</span></div>'];
   rk.forEach((d, i) => {
     rows.push(`<div class="row${d === P ? ' me' : ''}"><span class="pos">${i + 1}</span><img src="${portraitURL[d.bi]}" alt=""><span>${escapeHTML(d.name)} <small style="opacity:.6">· ${escapeHTML(d.b.name)}</small></span><span class="num2">${d.kos}</span><span class="num2">${d.deaths}</span><span class="num2">${d.level}</span></div>`);
   });
   $('resRank').innerHTML = rows.join('');
-  const st = [['Score', score.toLocaleString() + (newBest ? ' 🏆' : '')], ['KOs', P.kos], ['Times launched', P.deaths], ['Damage dealt', Math.round(P.dmgDealt)], ['Level reached', P.level], ['Best score', G.best.toLocaleString()]];
+  const st = [['Score', score.toLocaleString() + (newBest ? ' 🏆' : '')], ['KOs', P.kos], ['Times launched', P.deaths], ['Damage dealt', Math.round(P.dmgDealt)], ['Level reached', P.level], ['Best score', G.best.toLocaleString()], ['Wins', winsLine()]];
   $('resStats').innerHTML = st.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('');
   show('results');
 }
@@ -4287,6 +4352,8 @@ function update(dt) {
     }
     d.t += dt;
     d.fireCd -= dt;
+    if (d.cloakT > 0) { d.cloakT -= dt; if (d.cloakT <= 0) uncloak(d, 'time'); } else if (d.cloakCd > 0) d.cloakCd -= dt;
+    if (d.ambushT > 0) d.ambushT -= dt;
     if (d.burstQ > 0) {
       d.burstT -= dt;
       if (!WEAPONS[d.weapon].burst || !(d.inv[d.weapon] >= 1)) d.burstQ = 0;
@@ -4368,6 +4435,7 @@ function update(dt) {
 // Rendering: dogs, camera, HUD
 // ============================================================
 function syncDogVisuals(dt) {
+  CLOAK_MAT.opacity = 0.075 + Math.sin(G.time * 9) * 0.035;   // the shimmer
   for (const d of dogs) {
     if (!d.alive) continue;
     const m = d.m;
@@ -4376,6 +4444,8 @@ function syncDogVisuals(dt) {
     m.tilt.rotation.set(d.tumble.x, 0, d.tumble.z);
     m.shield.visible = d.shieldT > 0 && !d.isPlayer;
     if (m.shield.visible) m.shield.material.opacity = 0.18 + Math.sin(G.time * 12) * 0.08;
+    const ck = cloaked(d);
+    if (ck !== !!m.cloaked || (ck && m.cloakWpn !== m.wpnId)) { setCloakLook(m.root, ck); m.cloaked = ck; m.cloakWpn = m.wpnId; }
     animDog(m, d.t, Math.hypot(d.vel.x, d.vel.z), d.onGround, d.pitch, dt);
     if (m.wpn.spin) m.wpn.spin.rotation.z += dt * (d.spinT > 0 ? 28 : 2);
   }
@@ -4448,6 +4518,7 @@ function startDeathFx(d, how, killer) {
   G.dfx = { t: 0, how, killer, p: d.pos.clone(), v, spin: new V3(rand(-10, 10), rand(-7, 7), rand(-10, 10)), star: -1, done: false,
     cam: d.pos.clone().addScaledVector(hv, -4.2).add(new V3(0, how === 'fall' ? 6.5 : 2.8, 0)) };
   d.m.root.visible = true; d.m.root.position.copy(d.pos);
+  if (d.m.cloaked) { setCloakLook(d.m.root, false); d.m.cloaked = false; }
   camera.layers.enable(1);   // let the camera see your own dog for once
   G.shake = Math.max(G.shake, 0.9);
 }
@@ -4573,6 +4644,27 @@ function toScreen(x, y, z) {
   if (projV.z > 1 || projV.z < -1) return null;
   return { x: (projV.x + 1) / 2 * vw, y: (1 - projV.y) / 2 * vh };
 }
+function drawCloakButton(c, x, y) {
+  if (!cloakUnlocked()) {
+    const r = 34;
+    c.fillStyle = 'rgba(25,18,10,0.6)'; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r - 2, 0, TAU); c.stroke();
+    c.textAlign = 'center'; c.font = `26px ${FONT}`; otext(c, '🔒', x, y - 4, '#fff', 2);
+    c.font = `11px ${FONT}`; otext(c, `${G.wins | 0}/${WINS_TO_CLOAK} WINS`, x, y + r - 7, '#ffe9b8', 3);
+    return;
+  }
+  const r = 34, on = cloaked(P), cd = P.cloakCd > 0 && !on, ready = !on && !cd;
+  c.fillStyle = 'rgba(25,18,10,0.6)'; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.fill();
+  if (on) { c.strokeStyle = '#9fd8ff'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(P.cloakT / CLOAK_DUR, 0, 1)); c.stroke(); }
+  else if (cd) { c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - P.cloakCd / CLOAK_CD)); c.closePath(); c.fill(); }
+  else { c.strokeStyle = '#7dff9a'; c.lineWidth = 3 + Math.sin(G.time * 5) * 1; c.beginPath(); c.arc(x, y, r - 2, 0, TAU); c.stroke(); }
+  c.globalAlpha = ready || on ? 1 : 0.55;
+  c.textAlign = 'center'; c.font = `30px ${FONT}`; otext(c, '👻', x, y - 2, '#fff', 2);
+  c.globalAlpha = 1;
+  c.font = `12px ${FONT}`; otext(c, on ? P.cloakT.toFixed(1) + 's' : cd ? Math.ceil(P.cloakCd) + 's' : 'CLOAK', x, y + r - 6, on ? '#9fd8ff' : ready ? '#7dff9a' : '#fff', 3);
+  c.fillStyle = '#fff'; rr(c, x + r - 14, y - r - 2, 20, 20, 5); c.fill();
+  c.fillStyle = '#2b1a10'; c.font = `13px ${FONT}`; c.fillText('E', x + r - 4, y - r + 9);
+}
 function modeLine() {
   if (G.gmodeNow === 'race') return `🏁 YOUR WEAPON: ${(P.tier | 0) + 1} OF ${RACE.length}`;
   if (G.gmodeNow === 'hill') return `👑 FIRST TO ${G.hillGoal} POINTS`;
@@ -4633,6 +4725,7 @@ function drawHUD() {
   const leader = rankDogs()[0];
   for (const d of dogs) {
     if (d === P || !d.alive) continue;
+    if (cloaked(d) && !ally(P, d)) continue;   // no nameplate giving the ghost away
     const dist = d.pos.distanceTo(camera.position);
     if (dist > 50) continue;
     // hide nameplates behind terrain/cover (checked a few times per second)
@@ -4760,8 +4853,15 @@ function drawHUD() {
     ly += 28;
   }
   c.globalAlpha = 1;
+  // you're cloaked: cool shimmer round the edges
+  if (P.alive && cloaked(P)) {
+    const cg = c.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.3, vw / 2, vh / 2, Math.max(vw, vh) * 0.7);
+    cg.addColorStop(0, 'rgba(150,200,255,0)'); cg.addColorStop(1, `rgba(150,200,255,${(0.28 + Math.sin(G.time * 6) * 0.06).toFixed(3)})`);
+    c.fillStyle = cg; c.fillRect(0, 0, vw, vh);
+  }
   // player panel (bottom-left)
   const px = 14, py = vh - 112;
+  if (P.b.cloak) drawCloakButton(c, px + 380 + 48, py + 49);
   c.fillStyle = 'rgba(25,18,10,0.6)'; rr(c, px, py, 380, 98, 16); c.fill();
   portraitCircle(c, P.bi, px + 45, py + 49, 34);
   c.textAlign = 'left'; c.font = `15px ${FONT}`;
@@ -4992,7 +5092,7 @@ function selectBreed(i) {
   previews.forEach((p, k) => p.card.classList.toggle('selected', k === i));
   const b = BREEDS[i];
   $('heroName').textContent = b.name;
-  $('heroPerk').textContent = '★ ' + b.perk;
+  $('heroPerk').textContent = '★ ' + b.perk + (b.cloak && !cloakUnlocked() ? `  ·  🔒 cloak unlocks after ${WINS_TO_CLOAK} wins (${G.wins | 0}/${WINS_TO_CLOAK})` : '');
   $('heroNum').textContent = String(i + 1);
   $('heroStats').innerHTML = breedStats(b).map(x => `<span>${x.k}</span><div class="bar"><i class="${x.v > 1.001 ? 'up' : ''}" style="width:${Math.round(x.w * 100)}%"></i></div>`).join('');
 }
@@ -5005,6 +5105,7 @@ function animatePreview() {
 function showMenu() {
   if (document.pointerLockElement) document.exitPointerLock();
   G.state = 'menu';
+  if (previews.length) selectBreed(G.breedIdx);   // refresh the perk line (cloak unlock progress)
   $('bestLine').textContent = G.best > 0 ? `🏆 Best score: ${G.best.toLocaleString()}` : 'Tip: double-click a dog to jump straight in';
   startMatch(null); // AI-only brawl in the background
   show('startScreen');
@@ -5179,6 +5280,7 @@ window.addEventListener('keydown', e => {
       else if (e.code === 'KeyC') chooseUpgrade(2);
       else if (P && P.alive && /^(Digit|Numpad)[1-9]$/.test(e.code)) switchWeapon(P, hudSlots(P)[+e.code.slice(-1) - 1]);
       else if (P && P.alive && e.code === 'KeyQ') switchWeapon(P, P.prevWeapon);
+      else if (P && P.alive && e.code === 'KeyE' && G.state === 'playing') tryCloak(P);
       break;
     case 'paused': if (e.code === 'KeyP') resumeGame(); break;
     case 'lobby': break;
@@ -5528,7 +5630,7 @@ function netEntities() {
   const out = [];
   for (const d of dogs) {
     if (d.remote || !d.nid) continue;
-    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', r: d.tier | 0, hp: r1(d.hillPts || 0),
+    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0),
       s: [r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r1(d.vel.x), r1(d.vel.y), r1(d.vel.z), r2(d.yaw), r2(d.pitch), Math.round(d.pct), d.alive ? 1 : 0,
         Math.max(0, SLOTS.indexOf(d.weapon)), d.shieldT > 0 ? 1 : 0, d.level, d.deaths, d.fs || 0, r2(d.tumble.x), r2(d.tumble.z), d.onGround ? 1 : 0] });
   }
@@ -5594,7 +5696,7 @@ function startNetMatch(m) {
   G.feed = []; G.nums = []; G.dmgInd = []; G.center = null; G.deathMsg = null; G.choices = null; G.winner = null; G.netWin = null;
   G.time = 0; G.left = clamp(+m.left || +m.len || 180, 0, 600); G.len = +m.len || 180; G.shake = 0; G.hurt = 0;
   G.attract = false; G.pup = false; G.net = true; G.netPaused = false; G.netMode = MODE_INFO[m.mode] ? m.mode : 'ffa';
-  G.koLimit = clamp(+m.ko || 10, 1, 99); G.gmodeNow = m.mode === 'race' || m.mode === 'hill' ? m.mode : 'ko';
+  G.koLimit = clamp(+m.ko || 10, 1, 99); G.winCounted = false; G.winNote = ''; G.gmodeNow = m.mode === 'race' || m.mode === 'hill' ? m.mode : 'ko';
   $('pupTag').classList.add('hidden');
   Net.cur = m.id; Net.skip = null;
   G.armsNow = m.arms === 'loadout' && G.gmodeNow !== 'race' ? 'loadout' : 'classic';
@@ -5694,13 +5796,14 @@ function showNetResults() {
     $('resTitle').textContent = place === 1 ? '🏆 TOP DOG!' : ord(place).toUpperCase() + ' PLACE';
     $('resSub').textContent = place === 1 ? 'You beat your friends. Gloat responsibly.' : netWinnerName(win) + ' takes the party match!';
   }
+  const unl = recordWin(mine); if (unl) $('resSub').textContent += '  ·  ' + unl;
   const rows = ['<div class="row head"><span>#</span><span></span><span>Dog</span><span class="num2">KOs</span><span class="num2">Falls</span><span class="num2">Lvl</span></div>'];
   rk.forEach((d, i) => {
     const tc = tmode && TEAM_INFO[d.tm] ? `<i class="tdot" style="background:${TEAM_INFO[d.tm].col}"></i>` : '';
     rows.push(`<div class="row${d === P ? ' me' : ''}"><span class="pos">${i + 1}</span><img src="${portraitURL[d.bi]}" alt=""><span>${tc}${escapeHTML(d.name)} <small style="opacity:.6">· ${d.human || d === P ? 'friend' : 'bot'}</small></span><span class="num2">${d.kos}</span><span class="num2">${d.deaths}</span><span class="num2">${d.level}</span></div>`);
   });
   $('resRank').innerHTML = rows.join('');
-  const st = [['KOs', P.kos], ['Times launched', P.deaths], ['Damage dealt', Math.round(P.dmgDealt)], ['Level reached', P.level], ['Party code', Net.code.toUpperCase()]];
+  const st = [['KOs', P.kos], ['Times launched', P.deaths], ['Damage dealt', Math.round(P.dmgDealt)], ['Level reached', P.level], ['Wins', winsLine()], ['Party code', Net.code.toUpperCase()]];
   $('resStats').innerHTML = st.map(r => `<span>${r[0]}</span><b>${escapeHTML(r[1])}</b>`).join('');
   $('againBtn').textContent = 'BACK TO PARTY'; $('changeBtn').textContent = 'LEAVE PARTY';
   show('results');
@@ -5741,6 +5844,8 @@ function netApply(d, rec, now) {
   d.pct = num(s[8], 0, 999); d.shieldT = s[11] ? 1 : 0; d.level = clamp(s[12] | 0, 1, 99); d.deaths = clamp(s[13] | 0, 0, 999);
   const kb = {}; if (rec.k && typeof rec.k === 'object') { let c = 0; for (const k in rec.k) { if (++c > 40) break; kb[k] = clamp(rec.k[k] | 0, 0, 999); } } d.kb = kb;
   d.tier = clamp(rec.r | 0, 0, RACE.length); d.hillPts = clamp(+rec.hp || 0, 0, 999);
+  const wasC = cloaked(d); d.cloakT = rec.c ? 1 : 0;
+  if (wasC !== cloaked(d) && d.alive) Sound.cloak(!wasC, spatial(d.pos));
   const wid = SLOTS[s[10] | 0] || 'shotgun';
   if (wid !== d.weapon) { d.inv[wid] = Infinity; setWeapon(d, wid); }
   const alive = !!s[9];
@@ -6051,7 +6156,10 @@ function frame(now) {
   updateViewmodel(dt);
   renderer.clear();
   renderer.render(scene, camera);
-  if (P && !G.attract && P.alive && G.state !== 'results') { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+  if (P && !G.attract && P.alive && G.state !== 'results') {
+    const vc = cloaked(P); if (vc !== !!vm.cloaked) { setCloakLook(vm.root, vc, CLOAK_VM); vm.cloaked = vc; }
+    renderer.clearDepth(); renderer.render(vmScene, vmCam);
+  }
   renderPip(dt);
   drawHUD();
   requestAnimationFrame(frame);
