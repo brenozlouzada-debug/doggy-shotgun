@@ -3763,9 +3763,9 @@ function KO(victim, how) {
     G.deathMsg = { killer, how };
     G.levelPanelDirty = true;
   }
-  if (!G.attract && !G.net) {
-    if (G.gmodeNow === 'race') raceKO(killer, victim);
-    else if (G.gmodeNow === 'ko' && killer && killer.kos >= G.koLimit) endMatch(killer);
+  if (!G.attract) {
+    if (G.gmodeNow === 'race') { if (!G.net) raceKO(killer, victim); else if (!killer) raceDrop(victim); }   // online, KOs arrive through netTick
+    else if (!G.net && G.gmodeNow === 'ko' && killer && killer.kos >= G.koLimit) endMatch(killer);
   }
 }
 
@@ -4071,12 +4071,14 @@ function raceArm(d) {
   setWeapon(d, id); d.prevWeapon = id;
 }
 function raceKO(killer, victim) {
-  if (!killer) {   // fell off all by yourself: back one weapon
-    if ((victim.tier | 0) > 0) { victim.tier--; if (victim.isPlayer) G.center = { text: '⬇️ DROPPED A WEAPON', sub: 'Falling off on your own costs you one step', t: 1.8 }; }
-    return;
-  }
-  killer.tier = (killer.tier | 0) + 1;
-  if (killer.tier >= RACE.length) { endMatch(killer); return; }
+  if (!killer) raceDrop(victim); else raceUp(killer, 1);
+}
+function raceDrop(victim) {   // fell off all by yourself: back one weapon
+  if ((victim.tier | 0) > 0) { victim.tier--; if (victim.isPlayer) G.center = { text: '⬇️ DROPPED A WEAPON', sub: 'Falling off on your own costs you one step', t: 1.8 }; }
+}
+function raceUp(killer, n) {
+  killer.tier = (killer.tier | 0) + n;
+  if (killer.tier >= RACE.length) { killer.tier = RACE.length; if (!G.net) endMatch(killer); return; }   // online: the host sees it and ends the match
   if (killer.alive) raceArm(killer);
   if (killer.isPlayer) {
     const W = WEAPONS[RACE[killer.tier]], last = killer.tier === RACE.length - 1;
@@ -4119,7 +4121,7 @@ function emojiTex(e) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function setupHill() {
-  hill.on = true; hill.spots = hillSpots(); hill.idx = -1;
+  hill.on = true; hill.spots = hillSpots(); hill.idx = -1; hill.seq = 0; hill.netSeq = undefined;
   G.hillGoal = Math.round(G.len / 5);   // 2m: 24, 3m: 36, 5m: 60
   const grp = new THREE.Group(); hill.grp = grp; arenaRoot.add(grp);
   const mk2 = (geo, op, extra) => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, ...extra }); hill.mats.push(m); return new THREE.Mesh(geo, m); };
@@ -4140,7 +4142,7 @@ function moveHill(first) {
     const cur = sp[hill.idx], far = sp.map((s, k) => k).filter(k => k !== hill.idx && Math.hypot(sp[k].x - cur.x, sp[k].z - cur.z) > 7);
     i = pick(far.length ? far : sp.map((s, k) => k).filter(k => k !== hill.idx));
   }
-  hill.idx = i; hill.x = sp[i].x; hill.y = sp[i].y; hill.z = sp[i].z; hill.moveT = 30;
+  hill.idx = i; hill.x = sp[i].x; hill.y = sp[i].y; hill.z = sp[i].z; hill.moveT = 30; hill.seq = (hill.seq | 0) + 1;
   hill.grp.position.set(hill.x, hill.y, hill.z); hill.grp.visible = true;
   if (!first && P) { G.center = { text: '👑 THE HILL MOVED!', sub: 'Follow the crown', t: 1.6 }; Sound.beep(true); }
 }
@@ -4151,11 +4153,12 @@ function updateHill(dt) {
   if (G.state === 'playing') {
     const k = inside.length === 1 ? 1 : 0.34;   // crowded hill: everyone scores slower
     for (const d of inside) {
+      if (d.remote) continue;   // a friend's dog scores on their own computer
       d.hillPts = (d.hillPts || 0) + dt * k;
-      if (d.hillPts >= G.hillGoal) { d.hillPts = G.hillGoal; endMatch(d); return; }
+      if (d.hillPts >= G.hillGoal) { d.hillPts = G.hillGoal; if (!G.net) { endMatch(d); return; } }
     }
     hill.moveT -= dt;
-    if (hill.moveT <= 0) moveHill(false);
+    if (hill.moveT <= 0 && (!G.net || Net.isHost)) moveHill(false);
   }
   const col = !inside.length ? 0xffffff : inside.length > 1 ? 0xc9a7ff : inside[0] === P ? 0xffd23f : 0xff6a5a;
   for (const m of hill.mats) m.color.setHex(col);
@@ -4163,6 +4166,17 @@ function updateHill(dt) {
   hill.rises.forEach((t, i) => { const f = (G.time * 0.45 + i / 3) % 1; t.position.y = 0.1 + f * 6; t.material.opacity = 0.55 * (1 - f); });
   hill.crown.position.y = 3.4 + Math.sin(G.time * 2.5) * 0.22;
   hill.grp.visible = hill.moveT > 4 || Math.sin(G.time * 16) > -0.2;   // blinks just before it moves
+}
+// online: everyone puts the zone where the host's match record says it is
+function netHillFollow(hl) {
+  if (!hill.on || !Array.isArray(hl) || hl.length < 5) return;
+  const x = clamp(+hl[0] || 0, -400, 400), y = clamp(+hl[1] || 0, -400, 400), z = clamp(+hl[2] || 0, -400, 400), seq = hl[4] | 0;
+  if (seq !== hill.netSeq) {
+    const moved = hill.netSeq !== undefined;
+    hill.netSeq = seq; hill.x = x; hill.y = y; hill.z = z; hill.grp.position.set(x, y, z);
+    if (moved && P) { G.center = { text: '👑 THE HILL MOVED!', sub: 'Follow the crown', t: 1.6 }; Sound.beep(true); }
+  }
+  hill.moveT = clamp(+hl[3] || 0, 0, 60);
 }
 function modeScore(d) { return G.gmodeNow === 'race' ? (d.tier | 0) : G.gmodeNow === 'hill' ? (d.hillPts || 0) : d.kos; }
 
@@ -5150,6 +5164,8 @@ const MODE_INFO = {
   duel:  { name: '1v1', ko: 7, bots: 0, desc: 'Just the two of you' },
   teams: { name: 'Teams', ko: 15, bots: 0, desc: 'Red vs Blue' },
   coop:  { name: 'Team up vs bots', ko: 20, bots: 4, desc: 'All friends vs the bots' },
+  race:  { name: 'Weapon Race', ko: 0, bots: 2, desc: 'Every KO = a new weapon. Win with the Frying Pan' },
+  hill:  { name: 'King of the Hill', ko: 0, bots: 2, desc: 'Stand in the crown zone to score' },
 };
 const TEAM_MODES = ['teams', 'coop'];
 const Net = {
@@ -5400,7 +5416,7 @@ function netEntities() {
   const out = [];
   for (const d of dogs) {
     if (d.remote || !d.nid) continue;
-    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '',
+    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', r: d.tier | 0, hp: r1(d.hillPts || 0),
       s: [r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r1(d.vel.x), r1(d.vel.y), r1(d.vel.z), r2(d.yaw), r2(d.pitch), Math.round(d.pct), d.alive ? 1 : 0,
         Math.max(0, SLOTS.indexOf(d.weapon)), d.shieldT > 0 ? 1 : 0, d.level, d.deaths, d.fs || 0, r2(d.tumble.x), r2(d.tumble.z), d.onGround ? 1 : 0] });
   }
@@ -5466,10 +5482,10 @@ function startNetMatch(m) {
   G.feed = []; G.nums = []; G.dmgInd = []; G.center = null; G.deathMsg = null; G.choices = null; G.winner = null; G.netWin = null;
   G.time = 0; G.left = clamp(+m.left || +m.len || 180, 0, 600); G.len = +m.len || 180; G.shake = 0; G.hurt = 0;
   G.attract = false; G.pup = false; G.net = true; G.netPaused = false; G.netMode = MODE_INFO[m.mode] ? m.mode : 'ffa';
-  G.koLimit = clamp(+m.ko || 10, 1, 99); G.gmodeNow = 'ko';
+  G.koLimit = clamp(+m.ko || 10, 1, 99); G.gmodeNow = m.mode === 'race' || m.mode === 'hill' ? m.mode : 'ko';
   $('pupTag').classList.add('hidden');
   Net.cur = m.id; Net.skip = null;
-  G.armsNow = m.arms === 'loadout' ? 'loadout' : 'classic';
+  G.armsNow = m.arms === 'loadout' && G.gmodeNow !== 'race' ? 'loadout' : 'classic';
   P = makeDog(G.breedIdx, true, Net.name); netTag(P, Net.me, netMyTeam(m)); dogs.push(P); buildViewmodel(P.b);
   if (G.armsNow === 'loadout') applyLoadout(P, G.loadout);
   if (Net.isHost) {
@@ -5478,6 +5494,7 @@ function startNetMatch(m) {
   }
   for (const d of dogs) { spawnDog(d); netRing(d); }
   resetPickups(); refreshLvlPanel();
+  if (G.gmodeNow === 'hill') { setupHill(); netHillFollow(m.hl); }
   if (m.st === 'playing') { G.state = 'playing'; G.countT = 0; } else { G.state = 'countdown'; G.countT = clamp(+m.cd || 3.2, 0.5, 3.2); }
   G.lastBeep = 4;
   requestLock();
@@ -5521,7 +5538,7 @@ function netScoreLine() {
   const sc = netScores();
   if (G.netMode === 'teams') return `RED ${sc.red || 0} – ${sc.blue || 0} BLUE`;
   if (G.netMode === 'coop') return `PUPS ${sc.pups || 0} – ${sc.bots || 0} BOTS`;
-  return `FIRST TO ${G.koLimit} KOs`;
+  return modeLine();
 }
 function netWinnerName(win) {
   if (TEAM_INFO[win] && teamMode()) return TEAM_INFO[win].name;
@@ -5529,8 +5546,10 @@ function netWinnerName(win) {
 }
 function netHostCheck() {
   netComputeKOs();
-  const sc = netScores(); let win = null;
-  for (const k in sc) if (sc[k] >= G.koLimit) { win = k; break; }
+  let win = null;
+  if (G.gmodeNow === 'race' || G.gmodeNow === 'hill') {
+    for (const d of dogs) if (d.tm && (G.gmodeNow === 'race' ? (d.tier | 0) >= RACE.length : (d.hillPts || 0) >= G.hillGoal)) { win = d.tm; break; }
+  } else { const sc = netScores(); for (const k in sc) if (sc[k] >= G.koLimit) { win = k; break; } }
   if (!win && G.left <= 0) win = netLeaderTeam();
   if (win) netEnd(win);
 }
@@ -5609,6 +5628,7 @@ function netApply(d, rec, now) {
   n.yaw = num(s[6], -10, 10); n.pitch = num(s[7], -1.6, 1.6); n.at = now; n.og = !!s[17]; n.tx = num(s[15], -50, 50); n.tz = num(s[16], -50, 50);
   d.pct = num(s[8], 0, 999); d.shieldT = s[11] ? 1 : 0; d.level = clamp(s[12] | 0, 1, 99); d.deaths = clamp(s[13] | 0, 0, 999);
   const kb = {}; if (rec.k && typeof rec.k === 'object') { let c = 0; for (const k in rec.k) { if (++c > 40) break; kb[k] = clamp(rec.k[k] | 0, 0, 999); } } d.kb = kb;
+  d.tier = clamp(rec.r | 0, 0, RACE.length); d.hillPts = clamp(+rec.hp || 0, 0, 999);
   const wid = SLOTS[s[10] | 0] || 'shotgun';
   if (wid !== d.weapon) { d.inv[wid] = Infinity; setWeapon(d, wid); }
   const alive = !!s[9];
@@ -5716,11 +5736,13 @@ function netTick(dt) {
   for (const d of dogs.slice()) if (d.remote && !present.has(d.owner)) netDropProxy(d);   // they left
   for (const id of [...Net.lastPres.keys()]) if (!present.has(id)) Net.lastPres.delete(id);
   if (Net.cur) netComputeKOs();
+  if (Net.cur && G.gmodeNow === 'race') for (const d of dogs) if (!d.remote && d.nid) { const k = d.kos | 0, seen = d.koSeen | 0; if (k > seen && G.state === 'playing') raceUp(d, k - seen); d.koSeen = k; }
   // host: keep the match record current, let late friends in
   if (Net.isHost && Net.m && Net.m.id === Net.cur) {
     const m = Net.m;
     m.st = G.state === 'countdown' ? 'countdown' : G.state === 'playing' ? 'playing' : G.state === 'ending' ? 'ending' : 'results';
     m.left = r1(G.left); m.cd = r1(G.countT);
+    if (hill.on) m.hl = [r2(hill.x), r2(hill.y), r2(hill.z), r1(hill.moveT), hill.seq | 0];
     if (m.mode === 'teams') for (const o of others) if (!m.tm[o.id]) {
       const c = { red: 0, blue: 0 }; for (const d of dogs) if (c[d.tm] !== undefined) c[d.tm]++;
       m.tm[o.id] = c.red < c.blue ? 'red' : c.blue < c.red ? 'blue' : (o.pres.t === 'blue' ? 'blue' : 'red');
@@ -5734,6 +5756,7 @@ function netTick(dt) {
       if (live && allowed && hm.id !== Net.skip && (G.state === 'lobby' || G.state === 'results' || (G.net && G.state !== 'ending'))) startNetMatch(hm);
     } else if (G.net) {
       if (G.state === 'countdown' && hm.st === 'playing') G.state = 'playing';
+      if (hill.on) netHillFollow(hm.hl);
       if ((G.state === 'playing' || G.state === 'countdown') && Math.abs(G.left - (+hm.left || 0)) > 1) G.left = clamp(+hm.left || 0, 0, 600);
       if (hm.st === 'ending' || hm.st === 'results') netEnd(hm.win || netLeaderTeam());
       else if (hm.st === 'lobby') netEnd(netLeaderTeam(), 'The host ended the match');
@@ -5879,7 +5902,8 @@ function renderPartyLobby() {
   $('pLoadRow').classList.toggle('hidden', arms !== 'loadout'); $('pLoadShow').innerHTML = loadoutHTML();
   $('pBotsRow').classList.toggle('hidden', mode === 'duel');
   const sel = $('pMap'); if (document.activeElement !== sel) sel.value = MAPS.some(m => m.id === cfg.map) ? cfg.map : 'random'; sel.disabled = !Net.isHost;
-  $('pModeDesc').textContent = MODE_INFO[mode].desc + ' · ' + (TEAM_MODES.includes(mode) ? 'first team to ' : 'first to ') + MODE_INFO[mode].ko + ' KOs';
+  $('pModeDesc').textContent = MODE_INFO[mode].desc + ' · ' + (mode === 'race' ? RACE.length + ' weapons to get through' : mode === 'hill' ? 'first to ' + Math.round((cfg.len || 180) / 5) + ' points'
+    : (TEAM_MODES.includes(mode) ? 'first team to ' : 'first to ') + MODE_INFO[mode].ko + ' KOs');
   $('pHostNote').textContent = Net.isHost ? 'You’re the host: pick the match, then start.' : 'The host picks the match.';
   // start / status
   const hm = Net.isHost ? Net.m : Net.hostM, running = hm && (hm.st === 'countdown' || hm.st === 'playing') && hm.id !== Net.cur;
