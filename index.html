@@ -652,7 +652,7 @@ const BREEDS = [
   { name: 'Poodle', perk: '+1 Extra Shotgun Pellet', coat: '#f1d3a6', light: '#f9e6c9', earCol: '#e9c592',
     bean: { shape: 'pom', prof: 'egg', w: 0.6, h: 1.12, d: 0.6, eB: 0.8, eT: 1, k: 0.84 }, topknot: true, ear: 'poof', tail: 'pom', curly: true, apply: s => { s.pellets += 1; } },
   { name: 'Pug', perk: '+25% Shotgun Knockback', coat: '#ddc190', light: '#ecd7ad', earCol: '#2b2420',
-    bean: { prof: 'mochi', w: 1.1, h: 0.76, d: 1.0, eB: 0.45, eT: 0.95, eyeY: 0.6, muzY: 0.44 }, ear: 'pugEar', tail: 'curl', flatFace: true, bodyLen: 0.95, legLen: 0.85, headR: 10, apply: s => { s.knockback *= 1.25; } },
+    bean: { prof: 'chonk', w: 1.3, h: 0.86, d: 1.2, eB: 0.62, eT: 0.95, eyeY: 0.62, muzY: 0.46, chub: 1, jowls: true }, ear: 'pugEar', tail: 'curl', flatFace: true, bodyLen: 0.95, legLen: 0.85, headR: 10, apply: s => { s.knockback *= 1.25; } },
   { name: 'Cavapoo', perk: '+15% XP Gain', coat: '#b9783f', light: '#d69c64', earCol: '#9c5e2c',
     bean: { shape: 'cloud', prof: 'egg', w: 0.84, h: 0.92, d: 0.8, puff: { n: 30, r: 0.085, rv: 0.02, out: 0.47 } }, ear: 'floppy', tail: 'plume', curly: true, apply: s => { s.xpMult *= 1.15; } },
   { name: 'Corgi', perk: 'Bouncy Butt: +25% Jump & Recoil', coat: '#e08a3c', light: '#fff6ea', earCol: '#e08a3c', paw: '#fff6ea',
@@ -970,6 +970,7 @@ const PROFILES = {
   bell: y => 0.84 + 0.36 * Math.pow(1 - y, 2.4),
   onigiri: y => 1.22 - 0.86 * y,
   mochi: y => 1 + 0.1 * (1 - 2 * y),
+  chonk: y => 0.9 + 0.22 * Math.sin(Math.PI * Math.pow(y, 0.75)),   // a big soft belly that sags low
   peanut: y => 1 - 0.3 * Math.exp(-(((y - 0.47) / 0.1) ** 2)) - 0.07 * smooth01(0.4, 0.62, y),
 };
 function superEggGeo(S) {
@@ -1041,9 +1042,13 @@ let PUPPY = !!store.get('puppy', false);
 function dogShape(b, pup) {
   const S = Object.assign({ shape: 'egg', prof: 'egg', w: 0.82, h: 1.0, d: 0.78, eB: 1, eT: 1, r: 0.3, len: 1.3, wk: 1 }, b.bean);
   S.flat = S.shape === 'pill' || S.shape === 'loaf';   // lying-down dogs
+  if (!S.chub) {   // everyone is a bit chubbier (the Pug's own numbers are already extra chonky)
+    if (S.flat) { S.r *= 1.06; S.wk *= 1.06; }
+    else { S.w *= 1.08; S.d *= 1.08; S.eB += (1 - S.eB) * 0.15; }
+  }
   if (pup) {   // chubbier and rounder, but still the same silhouette
     if (S.flat) { S.len = Math.max(S.r * 2.2, S.len * 0.74); S.r *= 1.1; }
-    else { S.w *= 1.1; S.d *= 1.1; S.h *= 0.88; S.eB += (1 - S.eB) * 0.35; S.eT += (1 - S.eT) * 0.35; S.soft = 0.7; }
+    else { S.w *= 1.1; S.d *= S.chub ? 1 : 1.1; S.h *= S.chub ? 1 : 0.88; S.eB += (1 - S.eB) * 0.35; S.eT += (1 - S.eT) * 0.35; S.soft = 0.7; }
   }
   return S;
 }
@@ -1130,6 +1135,10 @@ function buildDog(b, pup = PUPPY) {
   }
   if (b.fluffy) for (let i = 0; i < 3; i++) puffAt((i - 1) * 0.12 * W, 0.2 * H - Math.abs(i - 1) * 0.03, -0.4 * D, 0.085 * k, light);
   // ---- face: muzzle, nose, ω mouth, dot eyes
+  if (S.jowls) for (const sx of [-1, 1]) {   // squishy chubby cheeks either side of the muzzle
+    const jh = front(sx * W * 0.26, muzY - 0.04 * H), jw = onSurf(DGEO.ball, patMat(light), bean, jh, 0.14 * k, 0.11 * k, 0.08 * k, -0.01);
+    jw.position.addScaledVector(jh.n, 0.02 * k);
+  }
   const mw = (b.flatFace ? 0.2 : 0.155) * W * (pup ? 0.86 : 1), mh = (b.flatFace ? 0.12 : 0.1) * H * (pup ? 0.86 : 1), md = (b.flatFace ? 0.055 : 0.1) * k;
   const mh0 = front(0, muzY);
   const mc = mh0.p.clone().addScaledVector(mh0.n, md * 0.3);
@@ -1141,16 +1150,28 @@ function buildDog(b, pup = PUPPY) {
   { const mo = mouthGeo(k * (b.flatFace ? 1.15 : 1), mw, mh, md, -mh * 0.12);
     const m = new THREE.Mesh(mo.geo, inkM); m.position.copy(mc); bean.add(m);
     for (const e of mo.ends) { const cap = new THREE.Mesh(DGEO.ball, inkM); cap.scale.setScalar(mo.r); cap.position.copy(e); m.add(cap); } }
-  const eyeCol = b.eye ? shadeHex(b.eye, -0.5) : '#120c08';
-  const ek = k * (pup ? 1.42 : 1) * (b.flatFace ? 1.12 : 1);
+  // big glossy cartoon eyes: a dark oval, a warm glow along the bottom in the breed's eye colour,
+  // one big sparkle and one tiny one (same side on both eyes), all in a group so they can blink
+  const eyeCol = b.eye ? shadeHex(b.eye, -0.55) : '#140d09', irisCol = b.eye || '#8a5530';
+  const ek = k * (pup ? 1.5 : 1.22) * (b.flatFace ? 1.1 : 1);
+  const blinkEyes = [], _up0 = new V3(0, 1, 0), _x = new V3(), _y = new V3(), _m4 = new THREE.Matrix4();
   for (const e of eyes) {
-    onSurf(DGEO.ball, basic(eyeCol), bean, e, 0.05 * ek, 0.066 * ek, 0.02);
-    if (pup || b.eye) {   // big shiny puppy eyes (and the husky's blue sparkle)
-      const gl = { p: e.p.clone().add(new V3(0.016 * ek, 0.022 * ek, 0)), n: e.n };
-      onSurf(DGEO.ball, basic('#ffffff'), bean, gl, 0.016 * ek, 0.016 * ek, 0.01, 0.012);
-    }
+    const eg = new THREE.Group(); bean.add(eg); blinkEyes.push(eg);
+    _x.crossVectors(_up0, e.n).normalize(); _y.crossVectors(e.n, _x);   // x = viewer's right, y = up, z = out of the face
+    eg.quaternion.setFromRotationMatrix(_m4.makeBasis(_x, _y, e.n));
+    eg.position.copy(e.p).addScaledVector(e.n, 0.004);
+    const w = 0.052 * ek, h = 0.07 * ek;
+    const dot = (col, x, y, sx, sy, z) => { const m = new THREE.Mesh(DGEO.ball, basic(col)); m.scale.set(sx, sy, 0.012); m.position.set(x, y, z); eg.add(m); return m; };
+    dot(eyeCol, 0, 0, w, h, 0);
+    dot(irisCol, 0, -h * 0.5, w * 0.64, h * 0.3, 0.003);           // warm glow at the bottom
+    dot(eyeCol, 0, -h * 0.34, w * 0.8, h * 0.36, 0.0045);          // keeps the glow a thin crescent
+    dot('#ffffff', w * 0.3, h * 0.36, w * 0.44, h * 0.38, 0.008);  // big sparkle
+    dot('#ffffff', -w * 0.36, -h * 0.12, w * 0.17, h * 0.15, 0.008); // tiny sparkle
   }
-  if (pup) for (const sx of [-1, 1]) onSurf(DGEO.ball, basic('#ff9fb8'), bean, front(sx * eyeX * 1.45, eyeY - 0.12 * H * (pill ? 0.5 : 1)), 0.045 * k, 0.026 * k, 0.01);
+  for (const sx of [-1, 1]) {   // rosy cheeks on everyone
+    const c = onSurf(DGEO.ball, basic(pup ? '#ff9fb8' : '#ff8fae'), bean, front(sx * eyeX * 1.5, eyeY - 0.13 * H * (pill ? 0.5 : 1)), (pup ? 0.048 : 0.042) * k, (pup ? 0.028 : 0.024) * k, 0.01);
+    c.material = c.material.clone(); c.material.transparent = true; c.material.opacity = pup ? 0.95 : 0.75;
+  }
   // ---- ears (pivots get wiggled by animDog)
   const ears = [];
   const earCol = b.earCol || shadeHex(coat, -0.2), eM = patMat(earCol), pinkM = toon('#ffa3b8');
@@ -1210,6 +1231,7 @@ function buildDog(b, pup = PUPPY) {
   for (const [x, z] of [[-fx, -fz], [fx, -fz], [-fx, fz], [fx, fz]]) {
     const piv = new THREE.Group(); piv.position.set(x, footH + 0.05, z); g.add(piv);
     const f = part(DGEO.ball, pawM, piv, 0, -footH * 0.62, -0.01, true); f.scale.set(0.085 * fs, 0.065 * fs, 0.11 * fs);
+    for (let t = 0; t < 3; t++) { const tt = part(DGEO.ball, pawM, piv, (t - 1) * 0.045 * fs, -footH * 0.62 - 0.012 * fs, -0.098 * fs, true); tt.scale.set(0.03 * fs, 0.034 * fs, 0.03 * fs); }   // little toes
     legs.push(piv);
   }
   // ---- the comically big gun, held by two floating mitts
@@ -1217,14 +1239,20 @@ function buildDog(b, pup = PUPPY) {
   const gun = new THREE.Group(); gun.position.set(W / 2 + 0.06, bodyY + 0.02, gunZ); g.add(gun);
   const wpn = buildWeaponModel('shotgun', true, pup); wpn.group.scale.setScalar(pup ? 0.98 : 1.22); gun.add(wpn.group);
   const mitM = patMat(b.paw || light);
-  for (const [x, y, z] of [[-0.06, -0.06, 0.16], [-0.04, -0.1, -0.3]]) { const mt = part(DGEO.ball, mitM, gun, x, y, z); mt.scale.setScalar(0.075 * Math.max(0.9, k)); }
+  const tBean = toon('#ff9fb8');
+  for (const [x, y, z] of [[-0.06, -0.06, 0.16], [-0.04, -0.1, -0.3]]) {
+    const mk2 = 0.075 * Math.max(0.9, k), mt = part(DGEO.ball, mitM, gun, x, y, z); mt.scale.set(mk2, mk2 * 0.85, mk2);
+    for (let t = 0; t < 3; t++) { const tt = part(DGEO.ball, mitM, gun, x + 0.05, y + 0.035 - t * 0.035, z - 0.02 + (t - 1) * 0.01, true); tt.scale.setScalar(mk2 * 0.42); }   // toes curled round the grip
+    const bn = new THREE.Mesh(DGEO.ball, tBean); bn.scale.set(mk2 * 0.35, mk2 * 0.45, mk2 * 0.2); bn.position.set(x - mk2 * 0.95, y - 0.01, z); gun.add(bn);
+  }
   // small breeds and puppies: shrink the dog (feet stay on the ground) but keep the gun comically big
   const sz = (b.size || 1) * (pup ? 0.82 : 1);
   if (sz !== 1) { g.scale.setScalar(sz); gun.scale.setScalar(1 / sz); }
   // spawn shield
   const shield = mk(GEO.sph, new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.28, depthWrite: false }), 1.0, 1.0, 1.0, 0, bodyY * sz + 0.1, 0, root, false);
   shield.visible = false;
-  return { root, tilt, g, legs, head: bean, headY: footH, ears, tail, gun, gunZ, muzzle: wpn.muzzle, wpn, wpnId: 'shotgun', shield, bodyY: bodyY * sz, squash: 0, kick: 0, toy: pup };
+  return { root, tilt, g, legs, head: bean, headY: footH, ears, tail, gun, gunZ, muzzle: wpn.muzzle, wpn, wpnId: 'shotgun', shield, bodyY: bodyY * sz, squash: 0, kick: 0, toy: pup,
+    eyes: blinkEyes, blinkT: rand(1, 4), blink: 0 };
 }
 function animDog(m, t, speedH, onGround, pitch, dt) {
   const walk = onGround ? Math.min(1, speedH / 6) : 0.25;
@@ -1239,6 +1267,14 @@ function animDog(m, t, speedH, onGround, pitch, dt) {
   // a bouncy waddle: the whole bean hops and rocks while walking
   m.head.position.y = m.headY + Math.abs(Math.sin(ph)) * 0.07 * walk;
   m.head.rotation.z = Math.sin(ph) * 0.07 * walk;
+  // blink every few seconds (sometimes a quick double blink)
+  if (m.eyes) {
+    m.blinkT -= dt;
+    if (m.blinkT <= 0) { m.blink = 0.16; m.blinkT = Math.random() < 0.2 ? 0.28 : rand(2.2, 5.5); }
+    let sy = 1;
+    if (m.blink > 0) { m.blink -= dt; sy = 1 - Math.sin(clamp(1 - m.blink / 0.16, 0, 1) * Math.PI) * 0.9; }
+    for (const e of m.eyes) e.scale.y = sy;
+  }
   m.kick *= Math.exp(-13 * dt);
   if (m.melee) {   // held up and ready; a swing chops down and across
     m.swing = Math.max(0, (m.swing || 0) - dt * 4);
@@ -2641,16 +2677,24 @@ function buildViewmodel(b) {
   const wpn = buildWeaponModel(wid, false); wpn.group.scale.setScalar(vs); gun.add(wpn.group);
   vm.wpn = wpn; vm.pumpMesh = wpn.pump || null; vm.wpnId = (P && P.weapon) || 'shotgun';
   vm.pumpZ = wpn.pump ? wpn.pump.position.z : 0; vm.vs = vs;
-  // two round floating mitts (no arms, bean-dog style) with little pink toe beans
-  const pm = toon(b.paw || b.light || b.coat), bean = toon('#ff9fb8');
-  const mitt = (x, y, z) => {
+  // two fluffy paws gripping the weapon: a furry forearm reaching in from below, a soft cuff, a rounded paw,
+  // four toes curled over the weapon and pink toe beans peeking out
+  const pm = toon(b.paw || b.light || b.coat), fur = toon(b.legCol || b.coat), cuff = toon(shadeHex(b.paw || b.light || b.coat, -0.04)), bean = toon('#ff9fb8');
+  const mitt = (x, y, z, armTilt) => {
     const p = new THREE.Group(); p.position.set(x, y, z); gun.add(p);
-    mkO(GEO.sph, pm, 0.088, 0.078, 0.1, 0, 0, 0, p);
-    for (let i = 0; i < 3; i++) mk(GEO.sph, bean, 0.022, 0.016, 0.022, (i - 1) * 0.04, 0.066, -0.05, p, false);
+    const arm = mkO(GEO.sph, fur, 0.058, 0.2, 0.062, -0.035, -0.17, 0.1, p); arm.rotation.set(-0.8 + armTilt, 0, 0.32);
+    mkO(GEO.sph, cuff, 0.07, 0.045, 0.074, -0.012, -0.05, 0.025, p).rotation.set(-0.5, 0, 0.3);
+    mkO(GEO.sph, pm, 0.072, 0.056, 0.08, 0, 0, 0, p);
+    for (let i = 0; i < 4; i++) {   // toes in a little arc over the top, each with a bean underneath
+      const a = (i - 1.5) * 0.5, tx = 0.03 + Math.cos(a) * 0.035, tz = Math.sin(a) * 0.058, ty = 0.04 - Math.abs(i - 1.5) * 0.006;
+      mkO(GEO.sph, pm, 0.028, 0.026, 0.026, tx, ty, tz, p);
+      mk(GEO.sph, bean, 0.015, 0.009, 0.014, tx + 0.018, ty - 0.004, tz, p, false);
+    }
+    mk(GEO.sph, bean, 0.034, 0.012, 0.03, 0.05, -0.012, 0.0, p, false);   // the big heart-ish pad
     return p;
   };
   vm.melee = isMelee(wid);
-  const p1 = vm.melee ? mitt(-0.01, -0.03, -0.07) : mitt(-0.07, -0.085, -0.4), p2 = vm.melee ? mitt(0.0, -0.05, 0.09) : mitt(-0.03, -0.11, 0.1);
+  const p1 = vm.melee ? mitt(-0.03, -0.03, -0.07, 0.2) : mitt(-0.13, -0.06, -0.38, -0.25), p2 = vm.melee ? mitt(-0.02, -0.05, 0.09, 0.35) : mitt(-0.05, -0.1, 0.1, 0.35);
   vm.paws = [p1, p2];
   const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true }));
   fl.position.copy(wpn.muzzle.position).multiplyScalar(vs); fl.position.z -= 0.08; fl.scale.setScalar(0.55); fl.visible = false; gun.add(fl); vm.flash = fl;
@@ -2679,7 +2723,7 @@ function updateViewmodel(dt) {
     r.x += (0.0 - r.x) * a; r.y += ((P.weapon === 'sniper' ? -0.2 : -0.19) - r.y) * a; r.z += (-0.47 - r.z) * a * 0.8;
     vm.root.rotation.y *= 1 - a * 0.8; vm.root.rotation.z *= 1 - a * 0.6;
   }
-  if (vm.pumpMesh) { vm.pumpMesh.position.z = vm.pumpZ + pumpOff / vm.vs; vm.paws[0].position.z = -0.4 + pumpOff; }
+  if (vm.pumpMesh) { vm.pumpMesh.position.z = vm.pumpZ + pumpOff / vm.vs; vm.paws[0].position.z = -0.38 + pumpOff; }
   if (vm.wpn && vm.wpn.spin) vm.wpn.spin.rotation.z += dt * (P.spinT > 0 ? 28 : 2);
   vm.flashT -= dt;
   if (vm.flash) { vm.flash.visible = vm.flashT > 0; vm.flash.material.rotation += 1.3; }
