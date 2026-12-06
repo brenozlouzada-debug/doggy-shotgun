@@ -1587,6 +1587,9 @@ const THEMES = {
   attic: { sky: [0x4f86d0, 0xffe4c0, 0xffc79a], fog: 0xf0dcc4, hemi: [0xfff2e0, 0x8a6a4a, 1.5], sun: [0xfff0d6, 2.1], sunSprite: 0xfff3c4,
     top: '#a8703f', lip: '#8a5a32', dirt: '#6b4a32', rock: '#7d6a5a', spike: '#6f5e50', cloud: '#ffffff', tufts: ['#5ea94b'], flowers: ['#ffffff'],
     tree: 'round', leaves: ['#4fa83d'], trunk: '#7a5230', weather: 'dust', house: '#c88a55' },
+  pugrooms: { sky: [0xbfae62, 0xe6d89a, 0xf2e6b4], fog: 0xe6d89a, hemi: [0xfff4cc, 0x8a7a40, 1.55], sun: [0xfff2c0, 1.7], sunSprite: 0xfff3c4,
+    top: '#c9b26a', lip: '#a8924a', dirt: '#7a6a3a', rock: '#8a7a50', spike: '#6f6040', cloud: '#f4ecc0', tufts: ['#b8a860'], flowers: ['#ffffff'],
+    tree: 'round', leaves: ['#b8a860'], trunk: '#7a6a3a', weather: 'dust', house: '#d9c873' },
   bedroom: { sky: [0x3f8ae0, 0xd8eeff, 0xfff0e0], fog: 0xdcecfa, hemi: [0xf4f8ff, 0x8a8a7a, 1.55], sun: [0xfff6e8, 2.0], sunSprite: 0xfff6d8,
     top: '#8a5a3a', lip: '#6b4428', dirt: '#5a3a24', rock: '#8a7a6a', spike: '#7a6a5a', cloud: '#ffffff', tufts: ['#5ea94b'], flowers: ['#ffffff'],
     tree: 'round', leaves: ['#4fa83d'], trunk: '#7a5230', weather: 'none', house: '#7fb8e8' },
@@ -1861,6 +1864,10 @@ function floorTex(kind) {
       }
       c.strokeStyle = kind === 'tile' ? 'rgba(60,40,30,0.55)' : 'rgba(120,110,100,0.4)'; c.lineWidth = kind === 'tile' ? 5 : 2;
       for (let i = 0; i <= n; i++) { c.beginPath(); c.moveTo(i * tw, 0); c.lineTo(i * tw, h); c.stroke(); c.beginPath(); c.moveTo(0, i * tw); c.lineTo(w, i * tw); c.stroke(); }
+    } else if (kind === 'carpet') {   // old damp office carpet: speckles and a few stains
+      c.fillStyle = '#d8cfa8'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2600; i++) { const v = 150 + rnd() * 90; c.fillStyle = `rgba(${v},${v * 0.93 | 0},${v * 0.7 | 0},0.55)`; c.fillRect(rnd() * w, rnd() * h, 2, 2); }
+      for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(120,100,50,0.13)'; c.beginPath(); c.ellipse(rnd() * w, rnd() * h, 18 + rnd() * 30, 12 + rnd() * 20, rnd() * 3, 0, TAU); c.fill(); }
     } else if (kind === 'concrete') {
       c.fillStyle = '#cfcfcf'; c.fillRect(0, 0, w, h);
       for (let i = 0; i < 1400; i++) { const v = 170 + rnd() * 70; c.fillStyle = `rgba(${v},${v},${v},0.5)`; c.fillRect(rnd() * w, rnd() * h, 2, 2); }
@@ -1952,7 +1959,88 @@ function plant(x, y, z, k = 1) {
 }
 // small floating side room/islet + its pads back to the main room
 function islet(x, z, w, d, top, floor, tint, side, band) { addRoom({ x, z, w, d, top, floor, tint, side, band, spawn: false }); }
+// ---- the Pug Rooms: endless mono-yellow office rooms papered with little yellow pugs
+const wallpaperTex = canvasTex(256, 256, (c, w, h) => {   // that mono-yellow wallpaper: thin stripes with rows of little yellow pugs
+  c.fillStyle = '#e2d28a'; c.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 64) { c.fillStyle = 'rgba(160,130,40,0.16)'; c.fillRect(x, 0, 6, h); c.fillRect(x + 12, 0, 2, h); }
+  const ell = (x, y, rx, ry, col, rot = 0) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); c.fill(); };
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+    const x = 40 + k * 64 + (r % 2 ? 32 : 0), y = 32 + r * 64;
+    for (const xx of x + 20 > w ? [x, x - w] : [x]) {   // wrap so the pattern tiles cleanly
+      for (const sx of [-1, 1]) ell(xx + sx * 13, y - 9, 6, 9, 'rgba(150,118,35,0.42)', sx * 0.6);   // ears
+      ell(xx, y, 15, 13.5, 'rgba(150,118,35,0.4)'); ell(xx, y, 13, 11.5, '#ecdd98');                // yellow head
+      ell(xx, y + 5, 7.5, 5.5, 'rgba(150,118,35,0.45)');                                              // muzzle
+      for (const sx of [-1, 1]) { ell(xx + sx * 6, y - 2, 2.6, 3, 'rgba(100,78,25,0.65)'); ell(xx + sx * 6 + 0.8, y - 3.2, 0.9, 0.9, '#fff8d8'); }
+      ell(xx, y + 3, 2.4, 1.6, 'rgba(90,70,22,0.7)');                                                // nose
+    }
+  }
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2; i++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 40); g.addColorStop(0, 'rgba(140,110,40,0.18)'); g.addColorStop(1, 'rgba(140,110,40,0)');
+    c.save(); c.translate(rnd() * w, rnd() * h); c.scale(1, 1.8); c.fillStyle = g; c.fillRect(-40, -40, 80, 80); c.restore(); }
+});
+wallpaperTex.wrapS = wallpaperTex.wrapT = THREE.RepeatWrapping;
+const ceilTex = canvasTex(128, 128, (c, w, h) => {   // drop-ceiling tiles
+  c.fillStyle = '#efe8cc'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 500; i++) { c.fillStyle = 'rgba(150,140,110,0.25)'; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  c.strokeStyle = '#b8ad88'; c.lineWidth = 6; c.strokeRect(0, 0, w, h);
+});
+ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping;
+function pugWall(x0, z0, x1, z1, H, top = 0) {   // a wall from (x0,z0) to (x1,z1) in pug wallpaper
+  const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = alongX ? Math.abs(x1 - x0) : Math.abs(z1 - z0), t = 0.4;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, tx = wallpaperTex.clone(); tx.needsUpdate = true; tx.repeat.set(L / 2.4, H / 2.4);
+  addBox(cx, top, cz, alongX ? L : t, H, alongX ? t : L, new THREE.MeshToonMaterial({ color: '#ffffff', map: tx, gradientMap: gradTex }), 'wood');
+  db(cx, top, cz, (alongX ? L : t) + 0.06, 0.22, (alongX ? t : L) + 0.06, '#9a8650');   // skirting board
+}
+function fluoro(x, y, z, flicker) {   // a buzzing fluorescent panel in the ceiling
+  db(x, y - 0.06, z, 1.3, 0.06, 2.5, null, basic('#fffbe0'));
+  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xfff2b0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 }));
+  gl.position.set(x, y - 0.5, z); gl.scale.set(4.5, 2.5, 1); arenaRoot.add(gl);
+  if (flicker) gl.onBeforeRender = () => { const t = performance.now() / 1000; gl.material.opacity = (Math.sin(t * 37) > 0.6 && Math.sin(t * 1.3) > 0.2) ? 0.05 : 0.5; };
+}
 const HOUSE_MAPS = [
+  { id: 'pugrooms', theme: 'pugrooms', name: 'The Pug Rooms', desc: 'Endless yellow rooms. The pugs are watching.', build() {
+    const W = 30, D = 26, H = 6.6;
+    addRoom({ x: 0, z: 0, w: W, d: D, floor: 'carpet', tint: '#e6d28a', tile: 3, side: '#d9c873', band: '#7a6a3a' });
+    // outer walls on the north and west (a doorway in the north wall leads out into nothing)
+    pugWall(-15, -12.8, -1.2, -12.8, H, 0, 5, 1); pugWall(1.4, -12.8, 15, -12.8, H, 0, 5, 2);
+    pugWall(-14.8, -13, -14.8, 13, H, 0, 7, 3);
+    // a loose maze of floor-to-ceiling walls
+    pugWall(-7, -12.6, -7, -6, H, 0, 3, 4);
+    pugWall(-14.6, -3, -10, -3, H, 0, 2, 5);
+    pugWall(-5, -3, 1, -3, H, 0, 3, 6);
+    pugWall(6, -12.6, 6, -8, H, 0, 2, 7);
+    pugWall(6, -4, 6, 3, H, 0, 3, 8);
+    pugWall(-9, 6, -2, 6, H, 0, 3, 9);
+    pugWall(-9, 6.2, -9, 10, H, 0, 2, 10);
+    pugWall(10, 4, 15, 4, H, 0, 2, 11);
+    for (const [x, z] of [[11, -8], [1.5, 9.5], [-3, -8.5], [9, 9.5]]) {   // square pillars
+      const ptx = wallpaperTex.clone(); ptx.needsUpdate = true; ptx.repeat.set(0.9 / 2.4, H / 2.4);
+      addBox(x, 0, z, 0.9, H, 0.9, new THREE.MeshToonMaterial({ color: '#ffffff', map: ptx, gradientMap: gradTex }), 'wood');
+      db(x, 0, z, 0.96, 0.22, 0.96, '#9a8650');
+    }
+    // the drop ceiling (solid: no launching dogs out the top) with buzzing lights
+    { const tx = ceilTex.clone(); tx.needsUpdate = true; tx.repeat.set(W / 1.5, D / 1.5);
+      const c = addBox(0, H, 0, W, 0.4, D, new THREE.MeshToonMaterial({ color: '#ffffff', map: tx, gradientMap: gradTex }), 'wood'); c.castShadow = false; }
+    let n = 0;
+    for (let x = -11; x <= 12; x += 7.5) for (let z = -9; z <= 10; z += 6.5) fluoro(x, H, z, n++ === 5);
+    // damp patches on the carpet and a lonely office chair
+    for (const [x, z, r] of [[3, 2, 1.6], [-11, 9, 1.2], [10, -3, 1.0]]) { const m = mk(GEO.cyl, new THREE.MeshBasicMaterial({ color: '#7a6a30', transparent: true, opacity: 0.18, depthWrite: false }), r, 0.01, r * 0.75, x, 0.012, z, arenaRoot, false); m.receiveShadow = false; }
+    fcyl(-11.5, 0, -8.5, 0.5, 0.5, '#3a3a40', false, 10); fb(-11.5, 0.5, -8.5, 0.9, 0.18, 0.9, '#5a5a66'); fb(-11.5, 0.68, -8.95, 0.9, 0.9, 0.15, '#5a5a66');
+    // two more scraps of the Pug Rooms drifting nearby
+    islet(25, -4, 9, 9, 1.2, 'carpet', '#e6d28a', '#d9c873', '#7a6a3a');
+    pugWall(29.3, -8.5, 29.3, 0.5, 3.6, 1.2, 3, 12); pugWall(20.5, -8.3, 29.1, -8.3, 3.6, 1.2, 3, 13);
+    islet(-3, 22.5, 11, 8, 2, 'carpet', '#e6d28a', '#d9c873', '#7a6a3a');
+    pugWall(-8.3, 18.7, -8.3, 26.3, 3.4, 2, 3, 14);
+    fluoro(25, 4.9, -4.5, false); db(25, 4.84, -4.5, 3.5, 0.06, 3.5, '#efe8cc');
+    addPadTo(13.2, -6, 0, 23.5, -3, 1.2); addPadTo(21.5, -1, 1.2, 9, -1, 0);
+    addPadTo(-4, 11.3, 0, -3, 21.5, 2); addPadTo(0, 20, 2, 2, 9, 0);
+    return [
+      ...[[-11, -9], [-3, -11], [10, -11], [-11, 1], [2, 0], [12, 0], [-4, 9], [5, 11]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: 26, y: 1.2, z: -3, kind: 'gold' }, { x: -1, y: 2, z: 23, kind: 'gold' }, { x: 0.3, y: 0, z: -12, kind: 'gold' },
+      { x: 9, y: 0, z: -2, kind: 'heart' }, { x: -12, y: 0, z: 10, kind: 'heart' },
+      { x: -10, y: 0, z: -7, kind: 'weapon' }, { x: 3, y: 0, z: -7, kind: 'weapon' }, { x: -3, y: 0, z: 3, kind: 'weapon' }, { x: 11, y: 0, z: 8, kind: 'weapon' },
+    ];
+  } },
   { id: 'attic', theme: 'attic', name: 'Attic Arcade', desc: 'Pool table, dusty boxes, rafters up high', build() {
     addRoom({ x: 0, z: 0, w: 26, d: 22, floor: 'planks', tint: '#e0aa74', wall: '#8d9096', trim: '#6b4a32', walls: 'nw', wallH: 6, side: '#d9c8a8' });
     { const r = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.04, 40), toon('#2e5f8a')); r.position.set(1.5, 0.02, 2); r.receiveShadow = true; arenaRoot.add(r); }
@@ -4175,7 +4263,7 @@ function renderPortrait(i, t, moving) {
 }
 const previews = [];
 const hexCol = n => '#' + n.toString(16).padStart(6, '0');
-const MAP_ICONS = { attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵' };
+const MAP_ICONS = { pugrooms: '🟨', attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵' };
 function buildMenu() {
   const gridEl = $('breedGrid'); gridEl.innerHTML = '';
   BREEDS.forEach((b, i) => {
