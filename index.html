@@ -4446,6 +4446,7 @@ function syncDogVisuals(dt) {
     if (m.shield.visible) m.shield.material.opacity = 0.18 + Math.sin(G.time * 12) * 0.08;
     const ck = cloaked(d);
     if (ck !== !!m.cloaked || (ck && m.cloakWpn !== m.wpnId)) { setCloakLook(m.root, ck); m.cloaked = ck; m.cloakWpn = m.wpnId; }
+    m.root.visible = !(ck && d !== P && !ally(P, d));   // fully invisible to rivals (you still see your own ghost in the mini view; teammates see a shimmer)
     animDog(m, d.t, Math.hypot(d.vel.x, d.vel.z), d.onGround, d.pitch, dt);
     if (m.wpn.spin) m.wpn.spin.rotation.z += dt * (d.spinT > 0 ? 28 : 2);
   }
@@ -6185,7 +6186,7 @@ function stepGame(dt) {
 requestAnimationFrame(frame);
 
 // small hook for automated testing / tinkering from the console
-window.__DS = { get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
+window.__DS = { syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
 </script>
 </body>
 </html>
