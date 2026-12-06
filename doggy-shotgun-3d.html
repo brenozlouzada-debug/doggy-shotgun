@@ -186,6 +186,14 @@ kbd{display:inline-block;background:#fffaf0;color:var(--ink);border:2px solid va
 .tile .k{position:absolute;top:7px;left:8px;font-size:10px;font-weight:900;color:#fff;background:rgba(43,26,16,.6);border-radius:5px;padding:0 4px}
 .map-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 @media (max-width:520px){.map-grid{grid-template-columns:repeat(2,1fr)}}
+.mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+@media (max-width:520px){.mode-grid{grid-template-columns:1fr}}
+.modec{border:2.5px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);background:#fff;color:var(--ink);padding:7px 9px;cursor:pointer;display:flex;gap:8px;align-items:center;transition:transform .1s}
+.modec:hover{transform:translateY(-2px)}
+.modec.on{background:var(--accent2);box-shadow:0 3px 0 var(--ink),0 0 0 3px var(--accent);transform:translateY(-3px)}
+.modec .mi{font-size:26px;line-height:1}
+.modec .mn{font-weight:900;font-size:14px;line-height:1.05}
+.modec .md{font-size:10.5px;font-weight:800;line-height:1.2;opacity:.75;margin-top:2px}
 .mapc{position:relative;height:78px;border:2.5px solid var(--ink);border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 3px 0 var(--ink);color:#fff;padding:7px 9px;display:flex;flex-direction:column;justify-content:flex-end;transition:transform .1s}
 .mapc:hover{transform:translateY(-2px)}
 .mapc.on{box-shadow:0 3px 0 var(--ink),0 0 0 3px var(--accent);transform:translateY(-3px)}
@@ -221,9 +229,9 @@ kbd{display:inline-block;background:#fffaf0;color:var(--ink);border:2px solid va
 /* ---- every word on screen, scrawled by a dog (but still readable) ----
    marker for names, labels, buttons and numbers; looser handwriting for longer text */
 html,body{font-family:"Gochi Hand","Chalkboard SE","Comic Sans MS",cursive;font-synthesis:none;font-size-adjust:.52}
-.h2,.lvl-head,.hero-name,.big-btn,.cbtn,.seg button,.sec-label,.tile .tn,.tile .k,.mapc .mn,.upg .un,.upg .ul,.rank .pos,.rank .row.head,.statbox b,
+.h2,.lvl-head,.hero-name,.big-btn,.cbtn,.seg button,.sec-label,.tile .tn,.tile .k,.mapc .mn,.modec .mn,.upg .un,.upg .ul,.rank .pos,.rank .row.head,.statbox b,
 kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-family:"Permanent Marker","Chalkboard SE","Comic Sans MS",cursive;font-size-adjust:none}
-.subtitle,.sub,.controls,.how,.mapc .md,.upg .ud,.statbox,.rank .row{font-size-adjust:.55}
+.subtitle,.sub,.controls,.how,.mapc .md,.modec .md,.upg .ud,.statbox,.rank .row{font-size-adjust:.55}
 .sec-label{letter-spacing:1.5px}
 .big-btn{letter-spacing:3px}
 /* nothing lines up perfectly: paws are not rulers */
@@ -295,6 +303,8 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
           <div id="breedGrid" class="dog-grid"></div>
         </div>
         <div class="card">
+          <div class="sec-label">Game mode</div>
+          <div id="modeGrid" class="mode-grid"></div>
           <div class="sec-label">Pick a map</div>
           <div id="mapGrid" class="map-grid"></div>
           <div class="set-row">
@@ -793,7 +803,8 @@ const G = {
   breedIdx: clamp(store.get('breed', 0) | 0, 0, BREEDS.length - 1), autoFire: !!store.get('puppy', false), pup: false, shake: 0, hurt: 0, hitT: 0, hitKO: false,
   feed: [], center: null, choices: null, best: store.get('best', 0) | 0, lockGrace: 0, allowUnlocked: false, lockNeverWorked: true,
   showBoard: false, nextId: 1, fallHintT: 0, dmgInd: [], nums: [], winner: null, menuT: 0,
-  arms: store.get('arms', 'classic') === 'loadout' ? 'loadout' : 'classic', loadout: validLoadout(store.get('loadout', null)), armsNow: 'classic', adsK: 0, adsZoom: 1
+  arms: store.get('arms', 'classic') === 'loadout' ? 'loadout' : 'classic', loadout: validLoadout(store.get('loadout', null)), armsNow: 'classic', adsK: 0, adsZoom: 1,
+  gmode: ['ko', 'race', 'hill'].includes(store.get('gmode', 'ko')) ? store.get('gmode', 'ko') : 'ko', gmodeNow: 'ko', hillGoal: 60
 };
 let dogs = [];
 let P = null;
@@ -2779,7 +2790,7 @@ function loadMap(id) {
   const M = MAPS.find(m => m.id === id) || MAPS[0];
   if (arena.map === M) return;
   clearRockets && rockets.length && clearRockets();
-  scene.remove(arenaRoot); disposeTree(arenaRoot);
+  scene.remove(arenaRoot); disposeTree(arenaRoot); hill.on = false;
   arenaRoot = new THREE.Group(); scene.add(arenaRoot);
   colliders.length = 0; islands.length = 0; pads.length = 0; pickups.length = 0;
   G.gravK = M.grav || 1; arena.ice = []; arena.tick = null;
@@ -3122,7 +3133,7 @@ function resetPickups() {
   for (const p of pickups) {
     p.active = true; p.mesh.visible = true; p.t = 0;
     if (p.kind !== 'weapon') continue;
-    const off = G.armsNow === 'loadout';   // Two-Gun mode: no bonus guns
+    const off = G.armsNow === 'loadout' || G.gmodeNow === 'race';   // Two-Gun & Weapon Race: no bonus guns
     p.base.visible = !off;
     if (off) { p.active = false; p.mesh.visible = false; p.t = Infinity; } else rollGunPickup(p);
   }
@@ -3241,7 +3252,8 @@ function spawnDog(d) {
   const s = findSpawn();
   d.pos.set(s.x, s.y + 0.02, s.z); d.vel.set(0, 0, 0);
   d.yaw = Math.atan2(s.x, s.z); d.pitch = 0;
-  if (d.isPlayer) { for (const id in d.inv) d.inv[id] = WEAPONS[id].ammo; setWeapon(d, d.weapon); }   // you keep your guns (refilled) after a fall
+  if (G.gmodeNow === 'race') raceArm(d);                                                          // Weapon Race: your current step
+  else if (d.isPlayer) { for (const id in d.inv) d.inv[id] = WEAPONS[id].ammo; setWeapon(d, d.weapon); }   // you keep your guns (refilled) after a fall
   else if (d.loadout) applyLoadout(d, d.loadout);                                                 // Two-Gun bots keep their pair
   else { d.inv = { shotgun: Infinity }; setWeapon(d, 'shotgun'); }                                // bots drop theirs
   d.offMap = false; d.recovUsed = 0;
@@ -3751,7 +3763,10 @@ function KO(victim, how) {
     G.deathMsg = { killer, how };
     G.levelPanelDirty = true;
   }
-  if (killer && killer.kos >= G.koLimit && !G.attract && !G.net) endMatch(killer);
+  if (!G.attract && !G.net) {
+    if (G.gmodeNow === 'race') raceKO(killer, victim);
+    else if (G.gmodeNow === 'ko' && killer && killer.kos >= G.koLimit) endMatch(killer);
+  }
 }
 
 // ============================================================
@@ -3997,6 +4012,14 @@ function updateAI(d, dt, canShoot) {
   } else {
     wish.set(-d.pos.x, 0, -d.pos.z).normalize();
   }
+  // King of the Hill: drift toward the crown zone (each bot cares a different amount)
+  if (hill.on && !G.attract) {
+    const dx = hill.x - d.pos.x, dz = hill.z - d.pos.z, dd = Math.hypot(dx, dz);
+    if (dd > hill.r * 0.45 && Math.abs(d.pos.y - hill.y) < 4) {
+      const w = ai.hillW ??= rand(0.8, 1.8);
+      wish.x = wish.x * 0.45 + dx / dd * w; wish.z = wish.z * 0.45 + dz / dd * w;
+    }
+  }
   // go for pickups when handy
   let goal = null, gd = Infinity;
   for (const p of pickups) {
@@ -4033,6 +4056,117 @@ function updateAI(d, dt, canShoot) {
 }
 
 // ============================================================
+// Game modes (solo): KO Brawl, Weapon Race, King of the Hill
+// ============================================================
+const GAME_MODES = {
+  ko:   { name: 'KO Brawl', icon: '💥', desc: 'First to 15 KOs wins' },
+  race: { name: 'Weapon Race', icon: '🏁', desc: 'Every KO = a new weapon. Finish with the Frying Pan!' },
+  hill: { name: 'King of the Hill', icon: '👑', desc: 'Stand in the crown zone to score. It moves!' },
+};
+// Weapon Race ladder: start strong, end with a bonk
+const RACE = ['minigun', 'rifle', 'shotgun', 'sniper', 'rocket', 'squirt', 'frisbee', 'blaster', 'chicken', 'pan'];
+function raceArm(d) {
+  const id = RACE[Math.min(d.tier | 0, RACE.length - 1)];
+  d.loadout = [id]; d.inv = { [id]: Infinity };
+  setWeapon(d, id); d.prevWeapon = id;
+}
+function raceKO(killer, victim) {
+  if (!killer) {   // fell off all by yourself: back one weapon
+    if ((victim.tier | 0) > 0) { victim.tier--; if (victim.isPlayer) G.center = { text: '⬇️ DROPPED A WEAPON', sub: 'Falling off on your own costs you one step', t: 1.8 }; }
+    return;
+  }
+  killer.tier = (killer.tier | 0) + 1;
+  if (killer.tier >= RACE.length) { endMatch(killer); return; }
+  if (killer.alive) raceArm(killer);
+  if (killer.isPlayer) {
+    const W = WEAPONS[RACE[killer.tier]], last = killer.tier === RACE.length - 1;
+    Sound.pickupGun();
+    G.center = { text: (last ? '🍳 LAST ONE! ' : 'NEXT: ') + W.icon + ' ' + W.name.toUpperCase(), sub: last ? 'Bonk anyone with the pan to WIN' : `Weapon ${killer.tier + 1} of ${RACE.length}`, t: 1.8 };
+  }
+}
+// King of the Hill: a glowing crown zone that hops around the main island
+const hill = { on: false, x: 0, y: 0, z: 0, r: 3.4, moveT: 0, spots: [], grp: null, mats: [], crown: null, n: 0, holder: null, idx: -1 };
+function hillSpots() {
+  const sp = islands.filter(i => i.spawn).sort((a, b) => b.r - a.r);
+  if (!sp.length && islands[0]) sp.push(islands[0]);
+  const out = [];
+  // main island first; small-island maps borrow spots from the next biggest ones
+  for (const isl of sp) {
+    if (out.length >= 3 || (out.length && isl.r < hill.r + 1.6)) break;
+    // floor here, and nothing (crate, wall, furniture) standing on it up to dog height
+    const flat = (x, z) => Math.abs(groundHeightAt(x, z, isl.top + 0.5) - isl.top) < 0.05 && !colliders.some(c => c.y1 > isl.top + 0.05 && c.y0 < isl.top + 2.5 &&
+      (c.t === 'box' ? x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 : (x - c.x) ** 2 + (z - c.z) ** 2 <= c.r * c.r));
+    const reach = isl.room ? isl.r - 1 : Math.max(0, isl.r - hill.r - 1.2);   // rooms are rectangles wider than their circle
+    const n0 = out.length;
+    for (const ringR of [2.4, 1.3, 0]) {   // crowded rooms: accept spots with a bit less clear floor
+      for (let i = 0; i < 400 && out.length < 8; i++) {
+        const a = rand(0, TAU), rr0 = i === 0 ? 0 : Math.sqrt(Math.random()) * reach;
+        const x = isl.x + Math.cos(a) * rr0, z = isl.z + Math.sin(a) * rr0;
+        let ok = flat(x, z);
+        for (let k = 0; ok && ringR && k < 8; k++) ok = flat(x + Math.cos(k * TAU / 8) * ringR, z + Math.sin(k * TAU / 8) * ringR);
+        if (!ok || out.some(o => Math.hypot(o.x - x, o.z - z) < 6)) continue;
+        out.push({ x, y: isl.top, z });
+      }
+      if (out.length - n0 >= 4) break;
+    }
+  }
+  if (!out.length && sp[0]) out.push({ x: sp[0].x, y: sp[0].top, z: sp[0].z });
+  return out;
+}
+function emojiTex(e) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d'); g.font = '100px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 64, 70);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function setupHill() {
+  hill.on = true; hill.spots = hillSpots(); hill.idx = -1;
+  G.hillGoal = Math.round(G.len / 5);   // 2m: 24, 3m: 36, 5m: 60
+  const grp = new THREE.Group(); hill.grp = grp; arenaRoot.add(grp);
+  const mk2 = (geo, op, extra) => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, ...extra }); hill.mats.push(m); return new THREE.Mesh(geo, m); };
+  hill.mats = [];
+  const ring = mk2(new THREE.RingGeometry(hill.r - 0.28, hill.r, 56), 0.9); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; grp.add(ring); hill.ring = ring;
+  const disc = mk2(new THREE.CircleGeometry(hill.r - 0.28, 56), 0.16); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.04; grp.add(disc);
+  const beam = mk2(new THREE.CylinderGeometry(hill.r, hill.r, 7, 48, 1, true), 0.1, { blending: THREE.AdditiveBlending }); beam.position.y = 3.5; grp.add(beam);
+  for (let i = 0; i < 3; i++) { const t = mk2(new THREE.RingGeometry(hill.r - 0.08, hill.r, 56), 0.5); t.rotation.x = -Math.PI / 2; grp.add(t); (hill.rises ||= [])[i] = t; }
+  hill.rises.length = 3;
+  const crown = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('👑'), depthWrite: false, transparent: true }));
+  crown.scale.setScalar(1.6); crown.position.y = 3.4; grp.add(crown); hill.crown = crown;
+  moveHill(true);
+}
+function moveHill(first) {
+  const sp = hill.spots;
+  let i = first ? 0 : hill.idx;
+  if (!first && sp.length > 1) {
+    const cur = sp[hill.idx], far = sp.map((s, k) => k).filter(k => k !== hill.idx && Math.hypot(sp[k].x - cur.x, sp[k].z - cur.z) > 7);
+    i = pick(far.length ? far : sp.map((s, k) => k).filter(k => k !== hill.idx));
+  }
+  hill.idx = i; hill.x = sp[i].x; hill.y = sp[i].y; hill.z = sp[i].z; hill.moveT = 30;
+  hill.grp.position.set(hill.x, hill.y, hill.z); hill.grp.visible = true;
+  if (!first && P) { G.center = { text: '👑 THE HILL MOVED!', sub: 'Follow the crown', t: 1.6 }; Sound.beep(true); }
+}
+function updateHill(dt) {
+  const inside = [];
+  for (const d of dogs) if (d.alive && Math.hypot(d.pos.x - hill.x, d.pos.z - hill.z) < hill.r && d.pos.y > hill.y - 0.6 && d.pos.y < hill.y + 3) inside.push(d);
+  hill.n = inside.length; hill.holder = inside.length === 1 ? inside[0] : null;
+  if (G.state === 'playing') {
+    const k = inside.length === 1 ? 1 : 0.34;   // crowded hill: everyone scores slower
+    for (const d of inside) {
+      d.hillPts = (d.hillPts || 0) + dt * k;
+      if (d.hillPts >= G.hillGoal) { d.hillPts = G.hillGoal; endMatch(d); return; }
+    }
+    hill.moveT -= dt;
+    if (hill.moveT <= 0) moveHill(false);
+  }
+  const col = !inside.length ? 0xffffff : inside.length > 1 ? 0xc9a7ff : inside[0] === P ? 0xffd23f : 0xff6a5a;
+  for (const m of hill.mats) m.color.setHex(col);
+  hill.ring.material.opacity = 0.65 + 0.3 * Math.sin(G.time * 5);
+  hill.rises.forEach((t, i) => { const f = (G.time * 0.45 + i / 3) % 1; t.position.y = 0.1 + f * 6; t.material.opacity = 0.55 * (1 - f); });
+  hill.crown.position.y = 3.4 + Math.sin(G.time * 2.5) * 0.22;
+  hill.grp.visible = hill.moveT > 4 || Math.sin(G.time * 16) > -0.2;   // blinks just before it moves
+}
+function modeScore(d) { return G.gmodeNow === 'race' ? (d.tier | 0) : G.gmodeNow === 'hill' ? (d.hillPts || 0) : d.kos; }
+
+// ============================================================
 // Match flow
 // ============================================================
 function clearDogs() { for (const d of dogs) scene.remove(d.m.root); dogs = []; P = null; }
@@ -4048,17 +4182,19 @@ function startMatch(playerBreed) {
   G.feed = []; G.nums = []; G.dmgInd = []; G.center = null; G.deathMsg = null; G.choices = null; G.winner = null;
   G.time = 0; G.left = G.len; G.shake = 0; G.hurt = 0;
   G.net = false; G.netPaused = false; G.netMode = null; G.koLimit = 15;
+  G.gmodeNow = playerBreed !== null && GAME_MODES[G.gmode] ? G.gmode : 'ko';
   const others = shuffle([...BREEDS.keys()].filter(i => i !== playerBreed));
   const names = shuffle(NAMES.slice());
   G.attract = playerBreed === null;
   G.pup = PUPPY && !G.attract;
   $('pupTag').classList.toggle('hidden', !G.pup);
   const nBots = playerBreed === null ? 6 : G.pup ? Math.min(3, G.bots) : G.bots;
-  G.armsNow = playerBreed !== null && G.arms === 'loadout' ? 'loadout' : 'classic';
+  G.armsNow = playerBreed !== null && G.arms === 'loadout' && G.gmodeNow !== 'race' ? 'loadout' : 'classic';
   if (playerBreed !== null) { P = makeDog(playerBreed, true, 'YOU'); dogs.push(P); buildViewmodel(P.b); if (G.armsNow === 'loadout') applyLoadout(P, G.loadout); }
   for (let i = 0; i < nBots; i++) { const b = makeDog(others[i % others.length], false, names[i]); if (G.armsNow === 'loadout') applyLoadout(b, randomLoadout()); dogs.push(b); }
   for (const d of dogs) spawnDog(d);
   resetPickups();
+  if (G.gmodeNow === 'hill') setupHill();
   G.attract = playerBreed === null;
   refreshLvlPanel();
 }
@@ -4078,7 +4214,7 @@ function endMatch(winner) {
   G.center = { text: winner ? winner.name.toUpperCase() + ' WINS!' : 'TIME!', sub: winner ? '' : ranking[0].name + ' is top dog', t: 2.4 };
   Sound.fanfare(ranking[0] === P);
 }
-function rankDogs() { return dogs.slice().sort((a, b) => b.kos - a.kos || a.deaths - b.deaths || b.dmgDealt - a.dmgDealt); }
+function rankDogs() { return dogs.slice().sort((a, b) => modeScore(b) - modeScore(a) || b.kos - a.kos || a.deaths - b.deaths || b.dmgDealt - a.dmgDealt); }
 function showResults() {
   if (G.net) return showNetResults();
   $('againBtn').textContent = 'PLAY AGAIN'; $('changeBtn').textContent = 'CHANGE BREED';
@@ -4194,6 +4330,7 @@ function update(dt) {
   // fx
   updateRockets(dt); updateDiscs(dt);
   if (arena.tick) arena.tick(dt);
+  if (hill.on) updateHill(dt);
   updateWeather(dt);
   updateParticles(dt); updateTracers(dt); updateFlashes(dt); updateCasings(dt);
   for (const n of G.nums) { n.t -= dt; n.p.y += n.vy * dt; n.vy *= Math.exp(-2 * dt); }
@@ -4312,6 +4449,38 @@ function toScreen(x, y, z) {
   if (projV.z > 1 || projV.z < -1) return null;
   return { x: (projV.x + 1) / 2 * vw, y: (1 - projV.y) / 2 * vh };
 }
+function modeLine() {
+  if (G.gmodeNow === 'race') return `🏁 YOUR WEAPON: ${(P.tier | 0) + 1} OF ${RACE.length}`;
+  if (G.gmodeNow === 'hill') return `👑 FIRST TO ${G.hillGoal} POINTS`;
+  return `FIRST TO ${G.koLimit} KOs`;
+}
+// King of the Hill: where's the zone, and are you holding it?
+function drawHillHUD(c) {
+  if (!hill.on || !P) return;
+  const hx = hill.x, hy = hill.y + 1.2, hz = hill.z;
+  const inZone = hill.holder === P || (hill.n > 1 && P.alive && Math.hypot(P.pos.x - hx, P.pos.z - hz) < hill.r && Math.abs(P.pos.y - hill.y) < 3);
+  // marker (clamped to the screen edge when it's off-screen or behind you)
+  projV.set(hx, hy, hz).applyMatrix4(camera.matrixWorldInverse);
+  const behind = projV.z > 0;
+  projV.set(hx, hy, hz).project(camera);
+  let sx = (projV.x + 1) / 2 * vw, sy = (1 - projV.y) / 2 * vh;
+  if (behind) { sx = vw - sx; sy = vh - 70; }
+  const m = 46, off = behind || sx < m || sx > vw - m || sy < 90 || sy > vh - 130;
+  if (off) { sx = clamp(sx, m, vw - m); sy = clamp(sy, 100, vh - 140); }
+  if (!inZone) {
+    const dist = Math.round(Math.hypot(P.pos.x - hx, P.pos.z - hz));
+    c.textAlign = 'center'; c.font = `22px ${FONT}`; otext(c, '👑', sx, sy - 8, '#fff', 3);
+    c.font = `12px ${FONT}`; otext(c, `HILL · ${dist}m`, sx, sy + 14, '#ffd23f', 3);
+  }
+  // your progress + status, under the timer
+  const tx = Math.min(vw / 2, vw - 222 - 103), w = 190, y = 84, k = clamp((P.hillPts || 0) / G.hillGoal, 0, 1);
+  c.fillStyle = 'rgba(25,18,10,0.55)'; rr(c, tx - w / 2, y, w, 16, 8); c.fill();
+  c.fillStyle = '#ffd23f'; rr(c, tx - w / 2 + 2, y + 2, Math.max(12, (w - 4) * k), 12, 6); c.fill();
+  c.textAlign = 'center'; c.font = `11px ${FONT}`; otext(c, `YOU: ${Math.floor(P.hillPts || 0)} / ${G.hillGoal}`, tx, y + 9, '#fff', 3);
+  const st = hill.holder === P ? ['👑 HOLDING THE HILL!', '#ffd23f'] : inZone ? ['⚔️ CONTESTED: KNOCK THEM OUT', '#c9a7ff'] : hill.holder ? [`${hill.holder.name.toUpperCase()} HAS THE HILL`, '#ff8a7a'] : null;
+  if (st) { c.font = `15px ${FONT}`; otext(c, st[0], tx, y + 32, st[1], 4); }
+  if (hill.moveT < 5 && G.state === 'playing') { c.font = `12px ${FONT}`; otext(c, `moving in ${Math.ceil(hill.moveT)}…`, tx, y + (st ? 52 : 32), '#fff', 3); }
+}
 function otext(c, t, x, y, fill, lw = 4) { c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = 'rgba(30,15,5,0.9)'; c.strokeText(t, x, y); c.fillStyle = fill; c.fillText(t, x, y); }
 function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 const FONT = '"Permanent Marker","Chalkboard SE","Comic Sans MS",cursive';   // HUD text, scrawled by a dog
@@ -4379,6 +4548,7 @@ function drawHUD() {
     otext(c, n.text, sp.x, sp.y, n.color, 4);
   }
   c.globalAlpha = 1;
+  drawHillHUD(c);
   drawPipFrame(c);   // after the world labels, so they don't spill over the mini view
   const cx = vw / 2, cy = vh / 2;
   // damage direction indicators
@@ -4432,19 +4602,19 @@ function drawHUD() {
   const rk = rankDogs(), lw = 210, lx = vw - lw - 12, tx = Math.min(vw / 2, lx - 103);
   c.fillStyle = 'rgba(25,18,10,0.55)'; rr(c, tx - 95, 22, 190, 54, 14); c.fill();
   c.font = `26px ${FONT}`; otext(c, fmtTime(G.left), tx, 44, G.left < 20 ? '#ff7b6b' : '#ffd23f');
-  c.font = `12px ${FONT}`; otext(c, G.net ? netScoreLine() : `FIRST TO ${G.koLimit} KOs`, tx, 66, '#fff', 3);
+  c.font = `12px ${FONT}`; otext(c, G.net ? netScoreLine() : modeLine(), tx, 66, '#fff', 3);
   // leaderboard (top-right)
   let ly = 22;
   c.fillStyle = 'rgba(25,18,10,0.55)'; rr(c, lx, ly, lw, 26 + Math.min(rk.length, 8) * 26, 14); c.fill();
   c.textAlign = 'left'; c.font = `12px ${FONT}`; otext(c, 'LEADERBOARD', lx + 12, ly + 14, '#ffe9b8', 3);
-  c.textAlign = 'right'; otext(c, 'KOs', lx + lw - 12, ly + 14, '#ffe9b8', 3);
+  c.textAlign = 'right'; otext(c, G.gmodeNow === 'race' ? 'WEAPON' : G.gmodeNow === 'hill' ? 'PTS' : 'KOs', lx + lw - 12, ly + 14, '#ffe9b8', 3);
   ly += 28;
   rk.slice(0, 8).forEach((d, i) => {
     if (d === P) { c.fillStyle = 'rgba(255,210,63,0.35)'; rr(c, lx + 4, ly - 12, lw - 8, 24, 8); c.fill(); }
     portraitCircle(c, d.bi, lx + 24, ly, 10);
     c.textAlign = 'left'; c.font = `13px ${FONT}`;
     otext(c, `${i + 1}. ${d.name}`, lx + 40, ly + 1, d.alive ? '#fff' : '#aaa', 3);
-    c.textAlign = 'right'; otext(c, String(d.kos), lx + lw - 12, ly + 1, '#ffd23f', 3);
+    c.textAlign = 'right'; otext(c, G.gmodeNow === 'race' ? WEAPONS[RACE[Math.min(d.tier | 0, RACE.length - 1)]].icon + ' ' + ((d.tier | 0) + 1) : G.gmodeNow === 'hill' ? String(Math.floor(d.hillPts || 0)) : String(d.kos), lx + lw - 12, ly + 1, hill.on && hill.holder === d ? '#fff' : '#ffd23f', 3);
     ly += 26;
   });
   // kill feed
@@ -4630,6 +4800,19 @@ function buildMenu() {
     portraitCanvas[i] = keep; portraitURL[i] = keep.toDataURL();
     previews.push({ card: tile, cv });
   });
+  // game mode cards
+  const gg = $('modeGrid'); gg.innerHTML = '';
+  for (const id in GAME_MODES) {
+    const gm = GAME_MODES[id], c = document.createElement('div'); c.className = 'modec'; c.dataset.v = id;
+    c.innerHTML = `<span class="mi">${gm.icon}</span><div><div class="mn"></div><div class="md"></div></div>`;
+    c.querySelector('.mn').textContent = gm.name; c.querySelector('.md').textContent = gm.desc;
+    c.classList.toggle('on', G.gmode === id);
+    c.addEventListener('click', () => {
+      Sound.init(); Sound.click(); G.gmode = id; store.set('gmode', id);
+      gg.querySelectorAll('.modec').forEach(x => x.classList.toggle('on', x === c));
+    });
+    gg.appendChild(c);
+  }
   // map cards painted in each map's own colours
   const mg = $('mapGrid'); mg.innerHTML = '';
   const entries = [{ id: 'random', name: 'Random', desc: 'A different map each match' }, ...MAPS];
@@ -5283,7 +5466,7 @@ function startNetMatch(m) {
   G.feed = []; G.nums = []; G.dmgInd = []; G.center = null; G.deathMsg = null; G.choices = null; G.winner = null; G.netWin = null;
   G.time = 0; G.left = clamp(+m.left || +m.len || 180, 0, 600); G.len = +m.len || 180; G.shake = 0; G.hurt = 0;
   G.attract = false; G.pup = false; G.net = true; G.netPaused = false; G.netMode = MODE_INFO[m.mode] ? m.mode : 'ffa';
-  G.koLimit = clamp(+m.ko || 10, 1, 99);
+  G.koLimit = clamp(+m.ko || 10, 1, 99); G.gmodeNow = 'ko';
   $('pupTag').classList.add('hidden');
   Net.cur = m.id; Net.skip = null;
   G.armsNow = m.arms === 'loadout' ? 'loadout' : 'classic';
@@ -5756,7 +5939,7 @@ function stepGame(dt) {
 requestAnimationFrame(frame);
 
 // small hook for automated testing / tinkering from the console
-window.__DS = { pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
+window.__DS = { hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
 </script>
 </body>
 </html>
