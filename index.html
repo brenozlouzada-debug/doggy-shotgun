@@ -601,7 +601,7 @@ const Sound = {
   },
   melee(id, o, mine, hit) {
     if (!this.ok() || (o && o.vol < 0.03)) return;
-    const d = this.out(o), heavy = id === 'mallet' ? 1 : id === 'bat' || id === 'pan' ? 0.65 : 0.35;
+    const d = this.out(o), heavy = id === 'mallet' || id === 'banhammer' ? 1 : id === 'bat' || id === 'pan' ? 0.65 : 0.35;
     this.noise(0.14 + heavy * 0.1, mine ? 0.45 : 0.3, 'bandpass', 600, 2400, 0, 1.4, d);   // whoosh
     if (hit) {
       this.tone('sine', 320 - heavy * 140, 60, 0.18, 0.65, 0.04, d); this.noise(0.08, 0.5, 'lowpass', 1800, 300, 0.04, 1, d);
@@ -783,13 +783,17 @@ const WEAPONS = {
              recoil: 0, recoverCost: 0, aiRange: 3.2, pref: 1.4, trait: 'Melee · CLANG! dazed dogs can\'t shoot for a moment · bats rockets back' },
   chicken: { name: 'Rubber Chicken', icon: '🐔', color: '#ffd23f', ammo: Infinity, melee: true, delay: 0.42, range: 3.9, angle: 1.1, dmg: 4, kb: 9.5, lunge: 2,
              recoil: 0, recoverCost: 0, aiRange: 4.2, pref: 2.2, trait: 'Melee · extra-long floppy reach · BAWK! shoves dogs far' },
+  // the owner's Ban Hammer: never on pads, in loadouts or for bots; only unlocked with the owner code (Settings)
+  banhammer: { name: 'Ban Hammer', icon: '⛔', color: '#ffcc33', ammo: Infinity, melee: true, owner: true, ban: true, delay: 0.7, range: 3.8, angle: 0.95, dmg: 60, kb: 40, minLaunch: 3, lunge: 4,
+             recoil: 0, recoverCost: 0, aiRange: 3.5, pref: 1, trait: 'Owner only · one BONK and they\'re BANNED off the island' },
 };
-const SLOTS = ['shotgun', 'minigun', 'sniper', 'rocket', 'blaster', 'stick', 'bat', 'mallet', 'squirt', 'rifle', 'frisbee', 'pan', 'chicken'];   // new ones go on the end (online play sends the index)
-const BONUS_GUNS = SLOTS.filter(id => id !== 'shotgun');
+const SLOTS = ['shotgun', 'minigun', 'sniper', 'rocket', 'blaster', 'stick', 'bat', 'mallet', 'squirt', 'rifle', 'frisbee', 'pan', 'chicken', 'banhammer'];   // new ones go on the end (online play sends the index)
+const PICK_SLOTS = SLOTS.filter(id => !WEAPONS[id].owner);   // everything players and bots can actually get
+const BONUS_GUNS = PICK_SLOTS.filter(id => id !== 'shotgun');
 const PAD_POOL = [...BONUS_GUNS.filter(id => !WEAPONS[id].melee), ...BONUS_GUNS];   // guns come up twice as often as melee
 const hudSlots = d => d.loadout || SLOTS.filter(id => id === 'shotgun' || id in d.inv);   // what the 1-9 keys pick from
 const isMelee = id => !!(WEAPONS[id] && WEAPONS[id].melee);
-const validLoadout = l => Array.isArray(l) && l.length === 2 && l[0] !== l[1] && l.every(id => id in WEAPONS) ? l.slice() : ['shotgun', 'bat'];
+const validLoadout = l => Array.isArray(l) && l.length === 2 && l[0] !== l[1] && l.every(id => id in WEAPONS && !WEAPONS[id].owner) ? l.slice() : ['shotgun', 'bat'];
 function baseStats() {
   return { armor: 1, speed: 8.2, jump: 9.4, damage: 6, dmgMult: 1, pellets: 6, spread: 0.085, fireRate: 1, baseDelay: 0.8,
     knockback: 1, recoil: 9, pickup: 1.7, crit: 0.05, xpMult: 1, regen: 0, radius: 0.46, hitR: 0.66, dodge: 0, weight: 1,
@@ -1516,6 +1520,13 @@ function buildWeaponModel(id, outline = true, toy = PUPPY) {
   return out;
 }
 // melee weapons (along -Z like the guns, held by the handle at the origin); Puppy Mode gets rubber-toy colours
+let banTex = null;
+function BAN_TEX() {
+  return banTex ||= canvasTex(128, 128, (c, w, h) => {
+    c.fillStyle = '#d8262e'; c.beginPath(); c.arc(64, 64, 62, 0, TAU); c.fill();
+    c.fillStyle = '#ffffff'; c.font = 'bold 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(64, 64); c.rotate(-Math.PI / 2); c.fillText('BAN', 0, 2); c.restore();
+  });
+}
 function buildMeleeModel(id, out, P_, tube, toy) {
   const M = (c, t) => toy ? toon(t) : gunM(c, 0.75), R = Math.PI / 2;
   if (id === 'stick') {
@@ -1555,6 +1566,18 @@ function buildMeleeModel(id, out, P_, tube, toy) {
     P_(GEO.sph, red, 0.012, 0.03, 0.012, 0, -0.03, -0.76);
     for (const sx of [-1, 1]) mk(GEO.sph, basic('#1a1210'), 0.009, 0.009, 0.009, sx * 0.05, 0.045, -0.74, out.group, false);
     out.muzzle.position.set(0, 0, -0.82);
+  } else if (id === 'banhammer') {   // a giant gavel: gold handle, a huge black head with gold bands and BAN on both faces
+    const gold = M('#e8b830', '#ffe066'), head = M('#1c1d22', '#ff4f6d'), red = M('#d8262e', '#ff7bd5');
+    tube(0.04, 1.0, gold, 0, 0, -0.32);
+    for (const z of [0.12, -0.05, -0.22]) tube(0.05, 0.035, red, 0, 0, z);
+    P_(GEO.sph, gold, 0.06, 0.06, 0.06, 0, 0, 0.2);
+    P_(GEO.cyl, head, 0.26, 0.66, 0.26, 0, 0, -0.92).rotation.z = R;
+    for (const x of [-0.26, 0.26]) P_(GEO.cyl, gold, 0.275, 0.07, 0.275, x, 0, -0.92).rotation.z = R;
+    for (const x of [-0.345, 0.345]) {
+      const f = mk(GEO.cyl, new THREE.MeshBasicMaterial({ map: BAN_TEX() }), 0.25, 0.01, 0.25, x, 0, -0.92, out.group, false);
+      f.rotation.z = R; f.rotation.y = x < 0 ? Math.PI : 0;
+    }
+    out.muzzle.position.set(0, 0, -0.95);
   } else {
     const wood = M('#9a6a3a', '#b88cff'), head = M('#e0303a', '#ff7bd5'), cap = M('#ffd23f', '#ffe066');
     tube(0.028, 0.72, wood, 0, 0, -0.24);
@@ -3222,7 +3245,7 @@ function buildViewmodel(b) {
   vm.cloaked = false;
   while (vm.root.children.length) vm.root.remove(vm.root.children[0]);
   const gun = new THREE.Group(); vm.root.add(gun); vm.gun = gun;
-  const wid = (P && P.weapon) || 'shotgun', vs = ({ rocket: 0.78, blaster: 1.0, sniper: 1.15, minigun: 1.15, stick: 1.0, bat: 0.95, mallet: 0.95 }[wid] || 1.36) * (PUPPY ? 0.8 : 1);
+  const wid = (P && P.weapon) || 'shotgun', vs = ({ rocket: 0.78, blaster: 1.0, sniper: 1.15, minigun: 1.15, stick: 1.0, bat: 0.95, mallet: 0.95, banhammer: 0.5 }[wid] || 1.36) * (PUPPY ? 0.8 : 1);
   const wpn = buildWeaponModel(wid, false); wpn.group.scale.setScalar(vs); gun.add(wpn.group);
   vm.wpn = wpn; vm.pumpMesh = wpn.pump || null; vm.wpnId = (P && P.weapon) || 'shotgun';
   vm.pumpZ = wpn.pump ? wpn.pump.position.z : 0; vm.vs = vs;
@@ -3329,7 +3352,7 @@ function spawnDog(d) {
   else if (d.isPlayer) { for (const id in d.inv) d.inv[id] = WEAPONS[id].ammo; setWeapon(d, d.weapon); }   // you keep your guns (refilled) after a fall
   else if (d.loadout) applyLoadout(d, d.loadout);                                                 // Two-Gun bots keep their pair
   else { d.inv = { shotgun: Infinity }; setWeapon(d, 'shotgun'); }                                // bots drop theirs
-  d.offMap = false; d.recovUsed = 0; d.shell = null; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0; d.coneT = 0; d.coneCharge = false; d.vacT = 0; d.vacCd = 0; d.hydCd = 0;
+  d.offMap = false; d.recovUsed = 0; d.shell = null; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0; d.coneT = 0; d.coneCharge = false; d.vacT = 0; d.vacCd = 0; d.hydCd = 0; d.banT = 0; banArm(d);
   d.alive = true; d.pct = 0; d.stunT = 0; d.airShots = 0; d.shieldT = 2; d.onGround = true; d.airT = 0;
   d.lastHitBy = null; d.lastHitT = -99; d.tumble.x = d.tumble.z = d.tumble.vx = d.tumble.vz = 0;
   d.m.root.visible = true;
@@ -3357,8 +3380,8 @@ function applyLoadout(d, ids) {
   setWeapon(d, d.loadout[0]); d.prevWeapon = d.loadout[1];
 }
 function randomLoadout() {   // bots: one gun plus anything else
-  const guns = SLOTS.filter(id => !isMelee(id)), a = pick(guns);
-  return [a, pick(SLOTS.filter(id => id !== a))];
+  const guns = PICK_SLOTS.filter(id => !isMelee(id)), a = pick(guns);
+  return [a, pick(PICK_SLOTS.filter(id => id !== a))];
 }
 function fallbackFor(d) {   // what to switch to when the current gun runs dry
   if (!d.loadout) return 'shotgun';
@@ -3609,7 +3632,7 @@ function meleeSwing(d, w, origin, dir, dmgK, kbK) {
     if (dist > 0.7 && (cx * dir.x + cy * dir.y + cz * dir.z) / dist < cosA) continue;
     if (dist > 0.7 && rayWorld(origin, tmpC.set(cx / dist, cy / dist, cz / dist), dist).col) continue;
     const crit = Math.random() < s.crit, pt = new V3(q.pos.x, q.pos.y + q.m.bodyY, q.pos.z);
-    hitAcc.set(q, { dmg: w.dmg * dmgK * (crit ? 2 : 1), kb: w.kb * kbK, dir: new V3(dir.x, Math.max(dir.y, 0) + 0.35, dir.z), crit, point: pt, minLaunch: w.minLaunch, stun: w.stun });
+    hitAcc.set(q, { dmg: w.dmg * dmgK * (crit ? 2 : 1), kb: w.kb * kbK, dir: new V3(dir.x, Math.max(dir.y, 0) + 0.35, dir.z), crit, point: pt, minLaunch: w.minLaunch, stun: w.stun, ban: w.ban });
     if (q.shieldT <= 0) burst(pt, 12, q.b.coat, 5, 0.08, 0.45, 10);
   }
   if (w.swat) for (const r of rockets) {   // Bone Bat: home-run a rocket back at whoever fired it
@@ -3753,6 +3776,10 @@ function explode(p, owner, w) {
 }
 function applyHit(att, tg, a) {
   if (!tg.alive || ally(att, tg)) return;   // party teams: no friendly fire
+  if (a.ban) {   // the Ban Hammer ignores shields, dodges and everything else
+    if (tg.remote) { a.dir.normalize(); netSendHit(att, tg, a); banFx(att, tg); return; }
+    banHit(att, tg, a); return;
+  }
   if (tg.shieldT > 0) { Sound.shield(spatial(tg.pos)); burst(a.point, 4, '#8fe6ff', 3, 0.05, 0.3, 0); return; }
   if (tg.remote && att.coneCharge) { att.coneCharge = false; a.cone = 1; }
   if (tg.remote) { if (att.ambushT > 0) { a.dmg *= 1.3; a.kb *= 1.35; addNum(tmpB.set(a.point.x, a.point.y + 0.8, a.point.z), '👻 AMBUSH!', '#d6ecff', 22); } netRemoteHit(att, tg, a); return; }
@@ -3795,6 +3822,26 @@ function applyHit(att, tg, a) {
   } else Sound.yelp(spatial(tg.pos));
   if (tg.ai && tg.ai.target !== att && Math.random() < 0.6) { tg.ai.target = att; tg.ai.retarget = rand(2, 4); tg.ai.react = diffOf().react * 0.6; }
   hitPerks(att, tg, a);
+}
+function banFx(att, tg) {
+  const p = tmpC.set(tg.pos.x, tg.pos.y + tg.m.bodyY, tg.pos.z);
+  burst(p, 30, '#ffcc33', 10, 0.14, 0.7, 4); burst(p, 18, '#ff3b3b', 7, 0.16, 0.6, 2); spawnFlash(p, 3.5);
+  Sound.boom(spatial(p));
+  addNum(tmpB.set(p.x, p.y + 1, p.z), '⛔ BANNED!', '#ff4a4a', 34);
+  if (P) { const dd = p.distanceTo(P.pos); if (dd < 14) G.shake = Math.max(G.shake, 1.2 * (1 - dd / 14)); }
+  if (att.isPlayer) { G.hitT = 0.15; G.hitKO = true; Sound.hitmark(true); }
+}
+function banHit(att, tg, a) {   // launched off the map, KO'd a second later whatever happens
+  banFx(att, tg);
+  if (tg.cloakT > 0) uncloak(tg, 'hit');
+  tg.vacT = 0; tg.shieldT = 0; tg.pct += 100;
+  let hx = a.dir.x, hz = a.dir.z, hl = Math.hypot(hx, hz);
+  if (hl < 0.1) { hx = tg.pos.x - att.pos.x; hz = tg.pos.z - att.pos.z; hl = Math.hypot(hx, hz) || 1; }
+  tg.vel.set(hx / hl * 55, 24, hz / hl * 55); tg.onGround = false; tg.pos.y += 0.1;
+  tg.tumble.vx = rand(-1, 1) * 25; tg.tumble.vz = rand(-1, 1) * 25;
+  tg.lastHitBy = att; tg.lastHitT = G.time; tg.banT = 1.1;
+  for (const r of HAZ.ropes) if (r.a === tg || r.b === tg) r.t = 0;
+  if (tg.isPlayer) { G.center = { text: '⛔ BANNED!', sub: 'by ' + att.name + ' and the Ban Hammer', t: 2 }; G.hurt = 1; }
 }
 function hitPerks(att, tg, a) {
   const as = att.stats;
@@ -4233,7 +4280,7 @@ const GAME_MODES = {
 const RACE = ['minigun', 'rifle', 'shotgun', 'sniper', 'rocket', 'squirt', 'frisbee', 'blaster', 'chicken', 'pan'];
 function raceArm(d) {
   const id = RACE[Math.min(d.tier | 0, RACE.length - 1)];
-  d.loadout = [id]; d.inv = { [id]: Infinity };
+  d.loadout = [id]; d.inv = { [id]: Infinity }; banArm(d);
   setWeapon(d, id); d.prevWeapon = id;
 }
 function raceKO(killer, victim) {
@@ -4862,6 +4909,7 @@ function update(dt) {
     if (d.ai) { if (G.state === 'countdown') d.wish.set(0, 0, 0); else updateAI(d, dt, playing && !(d.vacT > 0)); }
     stepDog(d, dt);
     updateRecovery(d);
+    if (d.banT > 0 && (d.banT -= dt) <= 0 && d.alive) { KO(d, 'fall'); continue; }
     if (d.taunt) { d.taunt.t -= dt; if (d.taunt.t <= 0) d.taunt = null; }
   }
   updateHazards(dt);
@@ -5780,6 +5828,7 @@ window.addEventListener('keydown', e => {
       else if (e.code === 'KeyC') chooseUpgrade(2);
       else if (P && P.alive && /^(Digit|Numpad)[1-9]$/.test(e.code)) switchWeapon(P, hudSlots(P)[+e.code.slice(-1) - 1]);
       else if (P && P.alive && e.code === 'KeyQ') switchWeapon(P, P.prevWeapon);
+      else if (P && P.alive && e.code === 'KeyB' && 'banhammer' in P.inv) switchWeapon(P, P.weapon === 'banhammer' ? (P.prevWeapon !== 'banhammer' ? P.prevWeapon : hudSlots(P)[0]) : 'banhammer');
       else if (P && P.alive && e.code === 'KeyE' && G.state === 'playing') tryCloak(P);
       break;
     case 'paused': if (e.code === 'KeyP') resumeGame(); break;
@@ -5813,8 +5862,25 @@ const SET_ROWS = [
   { k: 'bob', label: '🔫 Gun bob', type: 'toggle' },
   { k: 'pip', label: '📺 Third-person mini view', type: 'toggle' },
   { k: 'flash', label: '💥 Gun flashes', type: 'toggle' },
+  { k: 'owner', label: '⛔ Owner code', type: 'owner' },
   { k: 'quality', label: '✨ Graphics', type: 'seg', opts: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] },
 ];
+// ---- owner code: unlocks the Ban Hammer in this browser. Only a slow, salted hash of the code is in this file.
+const BAN_SALT = '271437836b41524cc83820e5', BAN_HASH = '421088a1b2b2316215f99d84605cb9baa42d3399c594ad36de07f2d119345a54';
+async function banCheck(phrase) {
+  try {
+    const enc = new TextEncoder(), k = await crypto.subtle.importKey('raw', enc.encode(String(phrase).trim()), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(BAN_SALT), iterations: 150000 }, k, 256);
+    return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('') === BAN_HASH;
+  } catch (e) { return false; }
+}
+function banArm(d) { if (d && d.isPlayer && G.banOK) d.inv.banhammer = Infinity; }
+function banLock() {
+  G.banOK = false; store.set('banKey', '');
+  if (P && 'banhammer' in P.inv) { if (P.weapon === 'banhammer') setWeapon(P, P.prevWeapon !== 'banhammer' && P.prevWeapon in P.inv ? P.prevWeapon : hudSlots(P)[0]); delete P.inv.banhammer; }
+}
+G.banOK = false;
+(async () => { const k = store.get('banKey', ''); if (k && await banCheck(k)) { G.banOK = true; banArm(P); } })();
 function applySettings() {
   Sound.setVolume(SET.volume / 100);
   const dpr = window.devicePixelRatio || 1;
@@ -5834,6 +5900,28 @@ function buildSettings() {
       inp.addEventListener('input', () => { SET[r.k] = +inp.value; out.textContent = r.fmt(SET[r.k]); if (r.k === 'volume') Sound.setVolume(SET.volume / 100); store.set('settings', SET); });
       inp.addEventListener('change', () => { if (r.k === 'volume') { Sound.init(); Sound.click(); } });
       row.append(inp, out);
+    } else if (r.type === 'owner') {   // unlock the Ban Hammer
+      const wrap = document.createElement('div'); wrap.style.cssText = 'grid-column:2/4;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      if (G.banOK) {
+        const b = document.createElement('button'); b.className = 'tog on'; b.id = 'set_owner'; b.textContent = 'UNLOCKED ✓';
+        const note = document.createElement('span'); note.textContent = 'press B for the Ban Hammer · click to lock'; note.style.cssText = 'font-size:13px;opacity:.75';
+        b.addEventListener('click', () => { banLock(); Sound.click(); buildSettings(); });
+        wrap.append(b, note);
+      } else {
+        const inp = document.createElement('input'); inp.type = 'password'; inp.id = 'set_owner'; inp.placeholder = 'secret code'; inp.autocomplete = 'off';
+        inp.style.cssText = 'flex:1;min-width:120px;min-height:34px;border:2px solid var(--ink);border-radius:9px;padding:2px 10px;font-size:15px';
+        const b = document.createElement('button'); b.className = 'tog'; b.textContent = 'UNLOCK';
+        const go = async () => {
+          b.disabled = true;
+          const ok = await banCheck(inp.value);
+          b.disabled = false;
+          if (ok) { store.set('banKey', inp.value.trim()); G.banOK = true; banArm(P); Sound.init(); Sound.pickupGun(); buildSettings(); }
+          else { inp.value = ''; inp.placeholder = 'wrong code'; inp.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 }); Sound.init(); Sound.click(); }
+        };
+        b.addEventListener('click', go); inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        wrap.append(inp, b);
+      }
+      row.appendChild(wrap);
     } else if (r.type === 'toggle') {
       const b = document.createElement('button'); b.className = 'tog'; b.id = 'set_' + r.k;
       const paint = () => { b.textContent = SET[r.k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!SET[r.k]); b.setAttribute('aria-pressed', !!SET[r.k]); };
@@ -6151,7 +6239,7 @@ function netSend(force) {
   Net.room.presence(pres).catch(e => { if (e && e.code === 'invalid_argument' && Net.hits.length > 4) Net.hits.splice(0, Net.hits.length - 4); });
 }
 function netSendHit(att, tg, a) {
-  Net.hits.push([++Net.hitSeq, att.nid, tg.nid, r1(a.dmg), r2(a.kb), r2(a.dir.x), r2(a.dir.y), r2(a.dir.z), r2(a.minLaunch || 0), a.crit ? 1 : 0, r1(Math.max(att.stats.freeze || 0, a.soak ? 1.2 : 0)), r2(a.stun || 0), a.cone ? 1 : 0]);
+  Net.hits.push([++Net.hitSeq, att.nid, tg.nid, r1(a.dmg), r2(a.kb), r2(a.dir.x), r2(a.dir.y), r2(a.dir.z), r2(a.minLaunch || 0), a.crit ? 1 : 0, r1(Math.max(att.stats.freeze || 0, a.soak ? 1.2 : 0)), r2(a.stun || 0), a.cone ? 1 : 0, a.ban ? 1 : 0]);
   if (Net.hits.length > 12) Net.hits.shift();
   Net.urgent = true;
 }
@@ -6426,7 +6514,7 @@ function netHits(sender, pres, inMatch) {
     if (!tg || tg.remote || !tg.alive || !att || !att.remote) continue;
     const dir = new V3(+h[5] || 0, +h[6] || 0, +h[7] || 0); if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1);
     applyHit(att, tg, { dmg: clamp(+h[3] || 0, 0, 80), kb: clamp(+h[4] || 0, 0, 40), dir, crit: !!h[9], minLaunch: clamp(+h[8] || 0, 0, 3),
-      point: new V3(tg.pos.x, tg.pos.y + tg.m.bodyY, tg.pos.z), extra: true, net: true, fz: clamp(+h[10] || 0, 0, 5), stun: clamp(+h[11] || 0, 0, 1.5), cone: !!h[12] });
+      point: new V3(tg.pos.x, tg.pos.y + tg.m.bodyY, tg.pos.z), extra: true, net: true, fz: clamp(+h[10] || 0, 0, 5), stun: clamp(+h[11] || 0, 0, 1.5), cone: !!h[12], ban: !!h[13] });
   }
   Net.lastSeq.set(sender, max);
 }
@@ -6523,7 +6611,7 @@ function refreshArmsUI() {
 let lPick = [];
 function buildLoadoutPick() {
   const gr = $('lgrid'); gr.innerHTML = '';
-  for (const id of SLOTS) {
+  for (const id of PICK_SLOTS) {
     const w = WEAPONS[id], b = document.createElement('button'); b.className = 'lw'; b.dataset.id = id;
     b.innerHTML = `<span class="lnum hidden"></span><div class="li">${w.icon}</div><div class="ln">${escapeHTML(w.name)}</div><span class="lk${w.melee ? ' m' : ''}">${w.melee ? 'MELEE' : 'GUN'}</span><div class="lt">${escapeHTML(w.trait)}</div>`;
     b.addEventListener('click', () => {
