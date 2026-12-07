@@ -1851,7 +1851,7 @@ function addBox(x, y0, z, sx, sy, sz, mat, kind) {
   const m = new THREE.Mesh(GEO.box, mat);
   m.scale.set(sx, sy, sz); m.position.set(x, y0 + sy / 2, z);
   m.castShadow = true; m.receiveShadow = true; arenaRoot.add(m);
-  colliders.push({ t: 'box', x0: x - sx / 2, x1: x + sx / 2, y0, y1: y0 + sy, z0: z - sz / 2, z1: z + sz / 2, kind: kind || 'wood' });
+  colliders.push({ t: 'box', x0: x - sx / 2, x1: x + sx / 2, y0, y1: y0 + sy, z0: z - sz / 2, z1: z + sz / 2, kind: kind || 'wood', mesh: m });
   return m;
 }
 function islandMesh(x, z, r, top, thick, parent, rocky = true) {
@@ -1876,7 +1876,7 @@ function islandMesh(x, z, r, top, thick, parent, rocky = true) {
 }
 function addIsland(x, z, r, top, thick, opt = {}) {
   islandMesh(x, z, r, top, thick, arenaRoot, opt.rocky !== false);
-  colliders.push({ t: 'cyl', x, z, r, y0: top - thick, y1: top, kind: 'grass' });
+  colliders.push({ t: 'cyl', x, z, r, y0: top - thick, y1: top, kind: 'grass', floor: true });
   islands.push({ x, z, r, top, spawn: opt.spawn !== false && r >= 3.5 });
 }
 function addPad(x, z, top, vx, vy, vz) {
@@ -2117,13 +2117,13 @@ function fb(x, y0, z, sx, sy, sz, col) { return addBox(x, y0, z, sx, sy, sz, too
 function db(x, y0, z, sx, sy, sz, col, mat) { const m = mk(GEO.box, mat || toon(col), sx, sy, sz, x, y0 + sy / 2, z, arenaRoot); m.receiveShadow = true; return m; }
 function fcyl(x, y0, z, r, h, col, solid = true, seg = 18) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), toon(col)); m.position.set(x, y0 + h / 2, z); m.castShadow = m.receiveShadow = true; arenaRoot.add(m);
-  if (solid) colliders.push({ t: 'cyl', x, z, r, y0, y1: y0 + h, kind: 'wood' });
+  if (solid) colliders.push({ t: 'cyl', x, z, r, y0, y1: y0 + h, kind: 'wood', mesh: m });
   return m;
 }
 function dsph(x, y, z, r, col, sy = 1) { const m = mk(GEO.sph, toon(col), r, r * sy, r, x, y, z, arenaRoot); return m; }
 function addRoom(o) {
   const { x, z, w, d, top = 0 } = o, th = 1.1;
-  addBox(x, top - th, z, w, th, d, flatM(o.side || '#e6dccb'), o.floor === 'grass' ? 'grass' : 'wood');
+  addBox(x, top - th, z, w, th, d, flatM(o.side || '#e6dccb'), o.floor === 'grass' ? 'grass' : 'wood'); colliders[colliders.length - 1].floor = true;
   const tx = floorTex(o.floor).clone(); tx.needsUpdate = true; tx.repeat.set(w / (o.tile || 4), d / (o.tile || 4));
   const fm = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshToonMaterial({ color: o.tint || '#ffffff', map: tx, gradientMap: gradTex }));
   fm.rotation.x = -Math.PI / 2; fm.position.set(x, top + 0.006, z); fm.receiveShadow = true; arenaRoot.add(fm);
@@ -3096,6 +3096,82 @@ const NEW_OUTDOOR_MAPS = [
       { x: -11, y: 0, z: -3, kind: 'weapon' }, { x: 11, y: 0, z: 5, kind: 'weapon' }, { x: 5, y: 0, z: -5.5, kind: 'weapon' }, { x: 26, y: 0, z: -2, kind: 'weapon' },
     ];
   } },
+  { id: 'mega', theme: 'meadow', name: 'Mega Mainland', desc: 'HUGE: hills, a fort, a tower, 8 outer islands · no Roomba', noVac: true, extraBots: 3, build() {
+    const cm = crateMat(), wood = '#8a5428';
+    // ---- the mainland: one giant island with a two-step hill
+    addIsland(0, 0, 34, 0, 5);
+    addIsland(-8, -6, 13, 2.4, 3, { rocky: false, spawn: false });
+    addIsland(-9, -7, 6.5, 4.8, 3, { rocky: false, spawn: false });
+    for (const [x, z] of [[-8, 7.6], [4.6, -6], [-21.6, -6]]) fb(x, 0, z, 2.2, 1.2, 2.2, '#9a6b3f');   // steps up onto the hill
+    for (const [x, z] of [[-9, -0.2], [-2.2, -7]]) fb(x, 2.4, z, 2, 1.2, 2, '#9a6b3f');
+    addPadTo(-14, 2, 2.4, -9, -7, 4.8);
+    addTree(-9, -7, 4.8, 1.3); addDoghouse(-12, -10, 2.4, 0.6);
+    // crate fort (north-east): walls of crates with gaps, a lookout in the middle
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * TAU; if (i % 4 === 1) continue;   // doorways
+      addBox(16 + Math.cos(a) * 7, 0, -15 + Math.sin(a) * 7, 1.6, i % 2 ? 1.6 : 2.4, 1.6, cm, 'wood');
+    }
+    addBox(16, 0, -15, 2.4, 1.3, 2.4, cm, 'wood'); addBox(16, 1.3, -15, 1.6, 1.3, 1.6, cm, 'wood');
+    // the watch tower (east): posts, a high deck, a pad up
+    for (const [dx, dz] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) fcyl(24 + dx, 0, 6 + dz, 0.25, 6, wood, true, 8);
+    addBox(24, 6, 6, 4.6, 0.4, 4.6, deckMat(), 'wood');
+    for (const s2 of [-1, 1]) { db(24, 6.4, 6 + s2 * 2.2, 4.6, 0.7, 0.15, wood); db(24 + s2 * 2.2, 6.4, 6, 0.15, 0.7, 4.6, wood); }
+    addPadTo(20, 9.5, 0, 24, 6, 6.4);
+    // a frozen pond (south) you slide across
+    { const ice = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.06, 40), new THREE.MeshToonMaterial({ color: '#cfefff', gradientMap: gradTex })); ice.position.set(10, 0.03, 18); ice.receiveShadow = true; arenaRoot.add(ice);
+      arena.ice.push({ x: 10, z: 18, r: 6, top: 0 }); }
+    // trees, doghouses, crates and hay-bale cover scattered across the mainland
+    for (const [x, z, k] of [[-24, 14, 1.2], [-18, 22, 1], [-27, 4, 0.9], [14, -27, 1.1], [3, 26, 1], [-2, -27, 1.1], [22, 22, 0.9], [-26, -18, 1]]) addTree(x, z, 0, k);
+    addDoghouse(-15, 16, 0, -0.8); addDoghouse(8, -24, 0, 2.6);
+    for (const [x, z, h] of [[4, 4, 1.4], [-3, 12, 1.4], [12, 0, 1.1], [-20, 4, 1.4], [6, -14, 1.4], [26, -2, 1.2], [-6, 22, 1.1], [18, 12, 1.4], [-28, -8, 1.2], [0, 18, 1.1]]) addBox(x, 0, z, 1.6, h, 1.6, cm, 'wood');
+    for (const [x, z, a] of [[-12, 26, 0.3], [24, 15, 1.2], [-25, -24, 2]]) { const hb = fcyl(x, 0, z, 0.9, 1.2, '#e8c86a', true, 14); hb.rotation.y = a; mk(GEO.cyl, toon('#c9a24a'), 0.92, 0.08, 0.92, x, 0.6, z, arenaRoot, false); }
+    // ---- four outer islands on the axes, joined to the mainland by long rail-less bridges
+    const OUT = 56, sats = [];
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = ax * OUT, z = az * OUT;
+      addIsland(x, z, 10, 0, 3.4);
+      addBridge(ax * 33.2, az * 33.2, ax * 46.8, az * 46.8, 2.6, 0.02);
+      sats.push({ x, z, ax, az });
+    }
+    // east: a second crate fort
+    for (const [dx, dz, h] of [[-3, -3, 1.6], [3, -3, 2.4], [-3, 3, 2.4], [3, 3, 1.6], [0, -5, 1.2], [0, 5, 1.2], [5, 0, 1.2]]) addBox(OUT + dx, 0, dz, 1.6, h, 1.6, cm, 'wood');
+    addBox(OUT, 0, 0, 2.2, 3.2, 2.2, cm, 'wood'); addPadTo(OUT - 2.6, 1.2, 0, OUT, 0, 3.2);
+    // west: a forest
+    for (const [dx, dz, k] of [[-4, -3, 1.1], [-2, 4, 1], [3, -5, 0.9], [4, 3, 1.2], [-6, 2, 0.8], [1, 0, 1.3], [6, -1, 0.8]]) addTree(-OUT + dx, dz, 0, k);
+    // north: the big tower
+    for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) fcyl(dx, 0, -OUT + dz, 0.3, 9, wood, true, 8);
+    addBox(0, 9, -OUT, 5.6, 0.45, 5.6, deckMat(), 'wood');
+    for (const s2 of [-1, 1]) { db(0, 9.45, -OUT + s2 * 2.75, 5.6, 0.7, 0.15, wood); db(s2 * 2.75, 9.45, -OUT, 0.15, 0.7, 5.6, wood); }
+    addPadTo(-6.5, -OUT, 0, 0, -OUT, 9.45);
+    // south: a step pyramid
+    [[7, 0.9], [5, 1.8], [3, 2.7], [1.4, 3.6]].forEach(([w, h]) => addBox(0, 0, OUT, w, h, w, toon(h > 3 ? '#e8c24a' : h > 2 ? '#c8a070' : h > 1 ? '#b8905a' : '#a8804a'), 'wood'));
+    // ---- four high islands on the diagonals, reached by bounce pads
+    const diag = [];
+    [[1, 1, 3.5], [-1, 1, 2], [-1, -1, 4.5], [1, -1, 2.8]].forEach(([sx, sz, top], i) => {
+      const x = sx * 42, z = sz * 42;
+      addIsland(x, z, 7.5, top, 3, { spawn: false });
+      diag.push({ x, z, top });
+      addPadTo(sx * 23, sz * 21, 0, x - sx * 2, z - sz * 2, top);           // up from the mainland
+      addPadTo(x + sx * 2.5, z - sz * 4.5, top, i === 3 ? 22 : sx * 16, i === 3 ? -6 : sz * 18, 0);         // and back down (the NE one skips the crate fort)
+      if (i === 0) addHut(x + 2, z + 2, top);
+      if (i === 1) addDoghouse(x - 2, z + 2.5, top, 2.4);
+      if (i === 2) { addTree(x + 2.5, z + 2, top, 1.1); addTree(x - 3, z, top, 0.9); }
+      if (i === 3) for (let k = 0; k < 4; k++) addBox(x - 2 + k * 1.4, top, z + 2, 1.2, 0.6 + k * 0.5, 1.2, cm, 'wood');
+    });
+    // little stepping-stone islets between the outer islands
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + TAU / 16, r = 64; addIsland(Math.cos(a) * r, Math.sin(a) * r, 2.8, 1.2, 1.6, { spawn: false }); }
+    for (const st of sats) addHydrant(st.x + 5 * (st.az || 1), st.z + 5 * (st.ax || 1), 0);
+    // ---- pickups: lots of them, it's a big place
+    const spots = [];
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + 0.15, r = i % 2 ? 14 : 26; spots.push({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r, kind: 'bone' }); }
+    for (const st of sats) spots.push({ x: st.x + 6 * st.az, y: 0, z: st.z + 6 * st.ax, kind: 'bone' }, { x: st.x - 6 * st.az - 3 * st.ax, y: 0, z: st.z - 6 * st.ax - 3 * st.az, kind: 'weapon' });
+    for (const dg of diag) spots.push({ x: dg.x, y: dg.top, z: dg.z, kind: 'gold' });
+    spots.push({ x: -9, y: 4.8, z: -9, kind: 'gold' }, { x: 0, y: 9.45, z: -OUT, kind: 'gold' }, { x: 0, y: 3.6, z: OUT, kind: 'gold' });
+    spots.push({ x: 24, y: 6.4, z: 6, kind: 'heart' }, { x: 16, y: 0, z: -15, kind: 'heart' }, { x: -OUT + 1, y: 0, z: -2.5, kind: 'heart' }, { x: -8, y: 2.4, z: 2, kind: 'heart' });
+    for (const [x, z] of [[8, 8], [-14, -18], [14, -4], [-20, 12], [2, -18], [20, 26]]) spots.push({ x, y: 0, z, kind: 'weapon' });
+    spots.push({ x: OUT, y: 3.2, z: 0, kind: 'weapon' });
+    return spots;
+  } },
 ];
 const NEW_HOUSE_MAPS = [
   { id: 'laundry', theme: 'laundry', name: 'Laundry Room', desc: 'Washer, dryer, sock piles and an ironing board', build() {
@@ -3153,11 +3229,12 @@ MAPS.push(...TWIST_MAPS);
 MAPS.push(...NEW_OUTDOOR_MAPS);
 MAPS.push(...HOUSE_MAPS);
 MAPS.push(...NEW_HOUSE_MAPS);
-const arena = { map: null };
+const arena = { map: null }, banDebris = [];   // banDebris: things the Ban Hammer sent flying
 function disposeTree(root) { root.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); }); }
 function loadMap(id) {
   const M = MAPS.find(m => m.id === id) || MAPS[0];
-  if (arena.map === M) return;
+  if (arena.map === M && !arena.dirty) return;
+  arena.dirty = false; banDebris.length = 0;
   clearRockets && rockets.length && clearRockets();
   scene.remove(arenaRoot); disposeTree(arenaRoot); hill.on = false;
   arenaRoot = new THREE.Group(); scene.add(arenaRoot);
@@ -3975,7 +4052,7 @@ function meleeSwing(d, w, origin, dir, dmgK, kbK) {
     burst(r.pos, 12, w.color, 5, 0.1, 0.4, 2);
     if (d.isPlayer) { G.center = { text: 'HOME RUN!', t: 0.9 }; Sound.hitmark(true); }
   }
-  const hits = hitAcc.size;
+  const hits = hitAcc.size + (w.ban && banSwing(d, w, origin, dir) ? 1 : 0);   // the Ban Hammer bans the world too
   for (const [tg, a] of hitAcc) applyHit(d, tg, a);
   const hl = Math.hypot(dir.x, dir.z) || 1;
   d.vel.x += dir.x / hl * w.lunge; d.vel.z += dir.z / hl * w.lunge;
@@ -4856,7 +4933,7 @@ function startMatch(playerBreed) {
   G.attract = playerBreed === null;
   G.pup = PUPPY && !G.attract;
   $('pupTag').classList.toggle('hidden', !G.pup);
-  const nBots = playerBreed === null ? 6 : G.pup ? Math.min(3, G.bots) : G.bots;
+  const nBots = playerBreed === null ? 6 : G.pup ? Math.min(3, G.bots) : G.bots + (arena.map && arena.map.extraBots || 0);   // huge maps get a few more dogs
   G.armsNow = playerBreed !== null && G.arms === 'loadout' && G.gmodeNow !== 'race' ? 'loadout' : 'classic';
   if (playerBreed !== null) { P = makeDog(playerBreed, true, 'YOU'); dogs.push(P); buildViewmodel(P.b); if (G.armsNow === 'loadout') applyLoadout(P, G.loadout); }
   for (let i = 0; i < nBots; i++) { const b = makeDog(others[i % others.length], false, names[i]); if (G.armsNow === 'loadout') applyLoadout(b, randomLoadout()); dogs.push(b); }
@@ -5114,7 +5191,7 @@ function hydErupt(h, fromNet) {
 function hydNear(p, r) { for (const h of HAZ.hyd) if (h.st === 'ok' && Math.hypot(h.x - p.x, h.z - p.z) < r && p.y > h.y - 1 && p.y < h.y + r + 1) hydErupt(h); }
 function updateHydrants(dt) {
   for (const h of HAZ.hyd) {
-    if (h.st === 'ok') continue;
+    if (h.st === 'ok' || h.st === 'banned') continue;
     h.t -= dt;
     if (h.st === 'dry') {
       if (h.t <= 0) { h.st = 'ok'; h.cap.visible = true; burst(tmpC.set(h.x, h.y + 0.9, h.z), 8, '#ffffff', 2, 0.08, 0.4, 2); }
@@ -5261,8 +5338,8 @@ function buildHazards(mapId) {
     if (!okAt(isl, x, z, 1.1) || HAZ.hyd.some(h => Math.hypot(h.x - x, h.z - z) < 7)) continue;
     HAZ.hyd.push(makeHydrant(x, isl.top, z, HAZ.hyd.length));
   }
-  const isl = sp[0];
-  for (let i = 0; i < 400; i++) {
+  const isl = sp[0], MM = MAPS.find(m => m.id === mapId);
+  for (let i = 0; i < 400 && !(MM && MM.noVac); i++) {
     const reach = isl.room ? isl.r - 1.2 : isl.r - 2.5; if (reach < 1.5) break;
     const a = R() * TAU, rr = (0.3 + 0.7 * Math.sqrt(R())) * reach, x = isl.x + Math.cos(a) * rr, z = isl.z + Math.sin(a) * rr;
     if (!clearRing(x, z, isl.top, 0.8) || HAZ.hyd.some(h => Math.hypot(h.x - x, h.z - z) < 2)) continue;
@@ -5277,9 +5354,116 @@ function resetHazards() {
   if (v) { v.x = v.nx = v.tx = v.x0; v.z = v.nz = v.tz = v.z0; v.yaw = v.nyaw = 0; v.wait = 1.5; v.eat = 0; vacPlace(v); }
 }
 function updateHazards(dt) {
+  updateBanDebris(dt);
   updateRopes(dt);
   updateHydrants(dt);
   updateVac(dt);
+}
+// ============================================================
+// Ban Hammer vs the world: walls, crates, furniture, hydrants and the Roomba get banned too
+// (they fly off the map and are gone until the next match). Floors and islands can't be banned.
+// ============================================================
+function canBan(c) {
+  if (c.floor) return false;
+  if (c.t === 'box') return (c.x1 - c.x0) * (c.z1 - c.z0) < 60;   // big decks and floors stay
+  return c.r < 4;
+}
+function colBounds(c) {
+  return c.t === 'box' ? { x0: c.x0, x1: c.x1, y0: c.y0, y1: c.y1, z0: c.z0, z1: c.z1 } : { x0: c.x - c.r, x1: c.x + c.r, y0: c.y0, y1: c.y1, z0: c.z - c.r, z1: c.z + c.r };
+}
+const colKey = c => c.t === 'box' ? 'b' + [c.x0, c.x1, c.y0, c.y1, c.z0, c.z1].map(v => Math.round(v * 20)).join(',') : 'c' + [c.x, c.z, c.r, c.y0, c.y1].map(v => Math.round(v * 20)).join(',');
+function banSwing(d, w, origin, dir) {
+  const reach = w.range + 0.6;
+  const v = HAZ.vac;
+  if (v) {
+    const vx = v.x - origin.x, vy = v.y + 0.2 - origin.y, vz = v.z - origin.z, vd = Math.hypot(vx, vy, vz);
+    if (vd < reach + 0.8 && (vd < 1.4 || (vx * dir.x + vy * dir.y + vz * dir.z) / vd > Math.cos(w.angle + 0.2))) { banVac(dir, true); return true; }
+  }
+  let best = null, bt = reach;
+  const o = new V3(), rd = new V3();
+  for (const [yo, ang, dy] of [[0, 0, 0], [0, 0.35, 0], [0, -0.35, 0], [0, 0, -0.4], [-0.5, 0, 0], [0.5, 0, 0]]) {
+    o.set(origin.x, origin.y + yo, origin.z);
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    rd.set(dir.x * ca - dir.z * sa, dir.y + dy, dir.z * ca + dir.x * sa).normalize();
+    for (const c of colliders) {
+      if (!canBan(c)) continue;
+      const t = c.t === 'box' ? rayBox(o, rd, c, bt) : rayCyl(o, rd, c, bt);
+      if (t >= 0 && t < bt) { bt = t; best = c; }
+    }
+  }
+  if (!best) return false;
+  banCollider(best, dir, true);
+  return true;
+}
+function banCollider(c, dir, local) {
+  if (!colliders.includes(c)) return;
+  const b = colBounds(c), M = 0.35, objs = new Set();
+  if (c.mesh) objs.add(c.mesh);
+  if (c.hyd) { objs.add(c.hyd.grp); c.hyd.st = 'banned'; }
+  const box = new THREE.Box3(), ctr = new V3(), sz = new V3();
+  const bw = b.x1 - b.x0 + 2 * M + 0.3, bh = b.y1 - b.y0 + 2 * M + 0.3, bd = b.z1 - b.z0 + 2 * M + 0.3;
+  for (const ob of arenaRoot.children) {
+    if (objs.has(ob) || ob.isInstancedMesh) continue;
+    box.setFromObject(ob); if (box.isEmpty()) continue;
+    box.getCenter(ctr); box.getSize(sz);
+    const inside = ctr.x > b.x0 - M && ctr.x < b.x1 + M && ctr.y > b.y0 - M && ctr.y < b.y1 + M && ctr.z > b.z0 - M && ctr.z < b.z1 + M && sz.x <= bw && sz.y <= bh && sz.z <= bd;   // trims, windows, handles...
+    const onTop = sz.x < 2.5 && sz.y < 2.5 && sz.z < 2.5 && Math.abs(box.min.y - b.y1) < 0.15 && ctr.x > b.x0 && ctr.x < b.x1 && ctr.z > b.z0 && ctr.z < b.z1;   // bottles on a shelf
+    if (inside || onTop) objs.add(ob);
+  }
+  // take the collider away, and any whose model went with it
+  for (let i = colliders.length - 1; i >= 0; i--) {
+    const k = colliders[i];
+    if (k === c || (k.mesh && objs.has(k.mesh)) || (k.hyd && objs.has(k.hyd.grp))) { if (k.hyd) k.hyd.st = 'banned'; colliders.splice(i, 1); }
+  }
+  for (let i = pads.length - 1; i >= 0; i--) { const p = pads[i]; if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && Math.abs(p.top - b.y1) < 0.3) pads.splice(i, 1); }
+  const hl = Math.hypot(dir.x, dir.z) || 1;
+  for (const ob of objs) launchDebris(ob, dir.x / hl, dir.z / hl);
+  banWorldFx(tmpC.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), local);
+  arena.dirty = true;
+  if (local && G.net) netBanEvent(colKey(c), dir);
+}
+function banVac(dir, local) {
+  const v = HAZ.vac; if (!v) return;
+  for (const d of dogs) if (d.vacT > 0 && !d.remote) { d.vacT = 0; vacSpit(v, d); }
+  const hl = Math.hypot(dir.x, dir.z) || 1;
+  launchDebris(v.grp, dir.x / hl, dir.z / hl);
+  HAZ.vac = null;
+  banWorldFx(tmpC.set(v.x, v.y + 0.4, v.z), local);
+  if (local && P) G.center = { text: '⛔ ROOMBA BANNED!', sub: 'No more slurping', t: 1.6 };
+  arena.dirty = true;
+  if (local && G.net) netBanEvent('v', dir);
+}
+function launchDebris(ob, fx, fz) {
+  const sp = rand(40, 58), side = rand(-0.3, 0.3);
+  banDebris.push({ ob, vx: (fx - fz * side) * sp, vy: rand(18, 26), vz: (fz + fx * side) * sp, sx: rand(-9, 9), sz: rand(-9, 9), t: 1.6 });
+}
+function updateBanDebris(dt) {
+  for (let i = banDebris.length - 1; i >= 0; i--) {
+    const q = banDebris[i], o = q.ob;
+    q.t -= dt; q.vy -= 25 * dt;
+    o.position.x += q.vx * dt; o.position.y += q.vy * dt; o.position.z += q.vz * dt;
+    o.rotation.x += q.sx * dt; o.rotation.z += q.sz * dt;
+    if (q.t < 0.4) o.scale.multiplyScalar(Math.max(0, 1 - dt * 6));
+    if (q.t <= 0) { if (o.parent) o.parent.remove(o); banDebris.splice(i, 1); }
+  }
+}
+function banWorldFx(p, local) {
+  burst(p, 30, '#ffcc33', 10, 0.14, 0.7, 4); burst(p, 18, '#ff3b3b', 7, 0.16, 0.6, 2); spawnFlash(p, 3.5);
+  Sound.boom(local ? { vol: 1 } : spatial(p));
+  addNum(tmpB.set(p.x, p.y + 1, p.z), '⛔ BANNED!', '#ff4a4a', 34);
+  if (P) { const dd = p.distanceTo(P.pos); if (dd < 14) G.shake = Math.max(G.shake, 1.0 * (1 - dd / 14)); }
+  if (local) { G.hitT = 0.15; G.hitKO = true; Sound.hitmark(true); }
+}
+function netBanEvent(key, dir) {
+  HAZ.hyEv.push([++HAZ.hySeq, 'b', key, r2(dir.x), r2(dir.z)]);
+  if (HAZ.hyEv.length > 6) HAZ.hyEv.shift();
+  Net.urgent = true;
+}
+function netBanApply(e) {
+  const dir = new V3(clamp(+e[3] || 0, -1, 1), 0, clamp(+e[4] || 0, -1, 1));
+  if (e[2] === 'v') { banVac(dir, false); return; }
+  const c = typeof e[2] === 'string' && colliders.find(k => colKey(k) === e[2]);
+  if (c) banCollider(c, dir, false);
 }
 // ---- online: hydrant eruptions travel as a little event ring, the Roomba rides on the host's match record
 function netHydr(sender, pres, inMatch) {
@@ -5287,7 +5471,7 @@ function netHydr(sender, pres, inMatch) {
   const seen = Net.hySeen ||= new Map(), last = seen.get(sender);
   let max = last === undefined ? -1 : last;
   for (const e of ring) if (Array.isArray(e) && (e[0] | 0) > max) max = e[0] | 0;
-  if (last !== undefined && inMatch) for (const e of ring) if (Array.isArray(e) && (e[0] | 0) > last) hydErupt(HAZ.hyd[e[1] | 0], true);
+  if (last !== undefined && inMatch) for (const e of ring) if (Array.isArray(e) && (e[0] | 0) > last) { if (e[1] === 'b') netBanApply(e); else hydErupt(HAZ.hyd[e[1] | 0], true); }
   seen.set(sender, max);
 }
 function netVacFollow(vc) {
@@ -6031,7 +6215,7 @@ function renderPortrait(i, t, moving) {
 }
 const previews = [];
 const hexCol = n => '#' + n.toString(16).padStart(6, '0');
-const MAP_ICONS = { moon: '🌕', pond: '⛸️', disco: '🪩', bath: '🛁', pugrooms: '🟨', attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵', ship: '🏴‍☠️', agility: '🏅', boneyard: '🪦', laundry: '🧺' };
+const MAP_ICONS = { moon: '🌕', pond: '⛸️', disco: '🪩', bath: '🛁', pugrooms: '🟨', attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵', mega: '🏔️', ship: '🏴‍☠️', agility: '🏅', boneyard: '🪦', laundry: '🧺' };
 function buildMenu() {
   const gridEl = $('breedGrid'); gridEl.innerHTML = '';
   BREEDS.forEach((b, i) => {
@@ -7377,7 +7561,7 @@ function stepGame(dt) {
 requestAnimationFrame(frame);
 
 // small hook for automated testing / tinkering from the console
-window.__DS = { tryAbility, ABILITIES, stompWave, HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
+window.__DS = { banSwing, banCollider, banVac, canBan, colKey, get banDebris() { return banDebris; }, arena, tryAbility, ABILITIES, stompWave, HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
 </script>
 </body>
 </html>
