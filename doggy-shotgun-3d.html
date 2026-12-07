@@ -756,6 +756,25 @@ const BREEDS = [
     bean: { prof: 'bullet', w: 0.76, h: 1.12, d: 0.8, eB: 0.6, eT: 1.35, eyeY: 0.68, muzY: 0.52, eyeX: 0.2 }, ear: 'long', earS: [1.7, 1.35, 1.15], tail: 'stub', legH: 0.15, snoutK: 1.35, size: 0.92,
     cloak: true,
     apply: s => { s.speed *= 1.08; } },
+  // ---- ability dogs: each has its own power on E and its own body shape
+  { name: 'Jack Russell', perk: 'Zip Zap: press E to DASH where you look (works in mid-air)', ab: 'dash', coat: '#fbfaf6', light: '#ffffff', patch: '#b0682e', earCol: '#b0682e', snout: '#ffffff',
+    bean: { prof: 'cube', w: 0.86, h: 0.86, d: 0.82, eB: 0.3, eT: 0.3, eyeY: 0.62, muzY: 0.46, eyeX: 0.2 }, ear: 'tip', tail: 'straight', pattern: 'jrt', size: 0.86,
+    apply: s => { s.speed *= 1.06; } },
+  { name: 'Great Dane', perk: 'Ground Pound: press E to slam down with a shockwave', ab: 'stomp', coat: '#d9a45a', light: '#e8c084', earCol: '#d9a45a', muz: '#2e2420', eye: '#7a4a2a',
+    bean: { prof: 'hourglass', w: 0.82, h: 1.4, d: 0.8, eB: 0.7, eT: 0.95, eyeY: 0.76, muzY: 0.64, eyeX: 0.18 }, ear: 'pointy', earS: [0.8, 1.3, 1], tail: 'whip', legH: 0.22, legW: 0.75, snoutK: 1.1, size: 0.86,
+    apply: s => { s.weight *= 1.15; } },
+  { name: 'Chow Chow', perk: "Lion's Roar: press E to blast back and daze dogs in front of you", ab: 'roar', coat: '#c8662c', light: '#e08e4c', earCol: '#a8521f',
+    bean: { prof: 'mushroom', w: 0.98, h: 1.04, d: 0.86, eB: 0.85, eT: 0.75, eyeY: 0.6, muzY: 0.46, eyeX: 0.17 }, ear: 'pointy', earS: 0.72, tail: 'curlFluff', mane: true, blueTongue: true, eyeK: 0.85,
+    apply: s => { s.knockback *= 1.05; } },
+  { name: 'Saint Bernard', perk: 'Rescue Barrel: press E to heal half your launch meter + get a jump back', ab: 'barrel', coat: '#fbf6ee', light: '#ffffff', patch: '#b0582a', earCol: '#b0582a', eye: '#6b3415',
+    bean: { prof: 'snowman', w: 1.12, h: 1.22, d: 1.0, eB: 0.72, eT: 0.95, eyeY: 0.76, muzY: 0.62, eyeX: 0.17 }, ear: 'floppy', earS: [1.1, 1.1, 1.1], tail: 'plume', pattern: 'stbernard', barrel: true, droopy: true, size: 1.1,
+    apply: s => { s.weight *= 1.25; s.speed *= 0.94; } },
+  { name: 'Bichon Frise', perk: 'Bubble Pop: press E for a bubble that blocks every hit (shooting pops it)', ab: 'bubble', coat: '#ffffff', light: '#ffffff', earCol: '#f6f1ea',
+    bean: { shape: 'cloud', prof: 'sphere', w: 0.96, h: 0.96, d: 0.96, eyeY: 0.56, muzY: 0.42, eyeX: 0.17, puff: { n: 48, r: 0.11, rv: 0.03, out: 0.5 } }, ear: 'poof', tail: 'pom', curly: true, size: 0.84,
+    apply: s => { s.dodge += 0.05; } },
+  { name: 'Bloodhound', perk: 'Super Nose: press E to sniff out every dog through walls (+20% damage)', ab: 'sniff', coat: '#b05a30', light: '#c8784a', dark: '#2e1c14', earCol: '#8a3e1e', eye: '#7a3a1a',
+    bean: { prof: 'drip', w: 0.94, h: 1.18, d: 0.88, eB: 0.75, eT: 1.3, eyeY: 0.6, muzY: 0.44, eyeX: 0.17 }, ear: 'long', earY: 0.6, earS: [1.35, 1.7, 1.3], tail: 'straight', pattern: 'hound', wrinkles: true, droopy: true, jowls: 'big', snoutK: 1.2,
+    apply: s => { s.pickup *= 1.2; } },
 ];
 const UPGRADES = [
   { id: 'pellets', name: 'More Pellets', icon: '💥', desc: '+2 pellets per blast', max: 8, apply: s => { s.pellets += 2; s.spread += 0.008; } },
@@ -1079,6 +1098,12 @@ const PROFILES = {
   chest: y => 0.74 + 0.34 * smooth01(0.2, 0.62, y),   // tucked-in waist, deep chest (Greyhound)
   chonk: y => 0.9 + 0.22 * Math.sin(Math.PI * Math.pow(y, 0.75)),   // a big soft belly that sags low
   peanut: y => 1 - 0.3 * Math.exp(-(((y - 0.47) / 0.1) ** 2)) - 0.07 * smooth01(0.4, 0.62, y),
+  cube: () => 1,   // a little box with rounded corners (Jack Russell)
+  hourglass: y => 0.7 + 0.4 * Math.pow(Math.abs(2 * y - 1), 1.5),   // tall with a pinched waist (Great Dane)
+  mushroom: y => 0.58 + 0.6 * smooth01(0.28, 0.7, y),   // skinny legs-end, huge lion-mane top (Chow Chow)
+  snowman: y => 1.04 - 0.26 * smooth01(0.44, 0.6, y) + 0.08 * Math.sin(Math.PI * clamp((y - 0.58) / 0.42, 0, 1)),   // a big round body with a round head on top (Saint Bernard)
+  sphere: () => 1,   // a perfect ball (Bichon Frise)
+  drip: y => 0.42 + 0.72 * Math.pow(1 - y, 0.65),   // a droopy teardrop (Bloodhound)
 };
 function superEggGeo(S) {
   const f0 = PROFILES[S.prof] || PROFILES.egg, soft = S.soft ?? 1, f = y => 1 + (f0(y) - 1) * soft;
@@ -1219,6 +1244,16 @@ function buildDog(b, pup = PUPPY) {
       regs.push(R([0.3 * W, 0.98 * H, 0.0], [0.22 * W, 0.12 * H, 0.3 * D], b.patch));
       regs.push(R([-0.2 * W, 0.6 * H, 0.38 * D], [0.28 * W, 0.2 * H, 0.22 * D], b.patch, [0, 0, 1], -0.2));
       break;
+    case 'jrt':   // white with tan patches over the ears and one eye, and a spot on the back
+      regs.push(R([-0.2 * W, 0.86 * H, -0.2 * D], [0.26 * W, 0.2 * H, 0.4 * D], b.patch));
+      regs.push(R([0.28 * W, 0.94 * H, 0.05 * D], [0.2 * W, 0.12 * H, 0.3 * D], b.patch));
+      regs.push(R([0.1 * W, 0.6 * H, 0.42 * D], [0.26 * W, 0.2 * H, 0.2 * D], b.patch, [0, 0, 1], -0.2)); break;
+    case 'hound':   // Bloodhound: a dark blanket low on the back, kept off the head
+      regs.push(R([0, 0.42 * H, 0.4 * D], [0.62 * W, 0.28 * H, 0.38 * D], dark, [0, 0, 1], -0.25)); break;
+    case 'stbernard':   // white with a red-brown cape, brown ears and eye patches, a white blaze
+      regs.push(R([0, 0.55 * H, 0.32 * D], [0.62 * W, 0.26 * H, 0.5 * D], b.patch, [0, 0.2, 1], -0.3));
+      for (const sx of [-1, 1]) regs.push(R([sx * 0.2 * W, 0.8 * H, -0.36 * D], [0.13 * W, 0.11 * H, 0.2 * D], b.patch, [0, 0, -1], -0.2));
+      break;
     case 'mastiff':   // slate grey with a white blaze on the chest
       regs.push(R([0.04 * W, 0.2 * H, -0.45 * D], [0.13 * W, 0.11 * H, 0.2 * D], light, [0, -0.1, -1], -0.1)); break;
     case 'basset':   // tricolour hound: dark saddle, tan head, white belly, legs and blaze
@@ -1266,6 +1301,14 @@ function buildDog(b, pup = PUPPY) {
     const h = front(sx * (eyeX - 0.03 * W + i * 0.04 * W), eyeY + 0.085 * H + i * 0.014 * H);
     puffAt(h.p.x, h.p.y, h.p.z + 0.01, (0.042 - i * 0.004) * k, light);
   }
+  if (b.mane) {   // Chow Chow: a huge lion's mane ringing the face
+    const cy = eyeY - 0.06 * H;
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * TAU, h = hitOn(probe, Math.cos(a) * 6, cy + Math.sin(a) * 6 * (H / W) * 0.8, -0.18 * D, -Math.cos(a), -Math.sin(a) * (H / W) * 0.8, 0);
+      puffAt(h.p.x + h.n.x * 0.03, h.p.y + h.n.y * 0.03, h.p.z - 0.04, (0.12 + (i % 2) * 0.025) * k, i % 3 === 1 ? shadeHex(coat, 0.1) : coat);
+    }
+    for (let i = 0; i < 6; i++) { const a = Math.PI * (0.2 + i / 5 * 0.6); puffAt(Math.cos(a) * W * 0.5, H * 0.18, -Math.sin(a) * D * 0.42, 0.1 * k, light); }
+  }
   if (b.fluffy) for (let i = 0; i < 3; i++) puffAt((i - 1) * 0.12 * W, 0.2 * H - Math.abs(i - 1) * 0.03, -0.4 * D, 0.085 * k, light);
   // ---- face: muzzle, nose, ω mouth, dot eyes
   if (S.jowls) for (const sx of [-1, 1]) {   // squishy chubby cheeks either side of the muzzle
@@ -1297,6 +1340,13 @@ function buildDog(b, pup = PUPPY) {
   }
   if (b.teeth) for (const sx of [-1, 1]) {   // Bulldog: two little bottom teeth poking up (underbite)
     const t = part(DGEO.cone, toon('#fffdf5'), bean, mc.x + sx * mw * 0.42, mc.y - mh * 0.42, mc.z - md * 0.92, true); t.scale.set(0.017 * k, 0.04 * k, 0.017 * k);
+  }
+  if (b.blueTongue) { const t = part(DGEO.ball, toon('#4b3a9a'), bean, mc.x + 0.02 * k, mc.y - mh * 0.62, mc.z - md * 0.7, true); t.scale.set(0.035 * k, 0.05 * k, 0.022 * k); }   // Chow Chow: blue-black tongue
+  if (b.barrel) {   // Saint Bernard: the little rescue barrel on its collar
+    const bh = front(0, H * 0.27), bc = bh.p.clone().addScaledVector(bh.n, 0.1 * k), ch = front(0, H * 0.43);
+    const br = part(DGEO.cyl, toon('#9a6030'), bean, bc.x, bc.y, bc.z); br.scale.set(0.075 * k, 0.2 * k, 0.075 * k); br.rotation.z = Math.PI / 2;
+    for (const sx of [-1, 1]) { const hp = new THREE.Mesh(DGEO.cyl, toon('#4a4a50')); hp.scale.set(0.08 * k, 0.022 * k, 0.08 * k); hp.rotation.z = Math.PI / 2; hp.position.set(bc.x + sx * 0.065 * k, bc.y, bc.z); bean.add(hp); }
+    const strap = part(DGEO.ball, toon('#c0302a'), bean, ch.p.x, ch.p.y, ch.p.z + 0.02, true); strap.scale.set(0.34 * W, 0.028 * k, 0.06 * k);
   }
   const noseM = toon('#1a1210'), inkM = basic('#1a1210');
   { const n = new THREE.Mesh(DGEO.ball, noseM); n.scale.set(0.042 * k, 0.03 * k, 0.03 * k); n.position.set(mc.x, mc.y + mh * 0.42, mc.z - md * 0.86); bean.add(n);
@@ -1344,7 +1394,7 @@ function buildDog(b, pup = PUPPY) {
       const inn = new THREE.Mesh(DGEO.cone, pinkM); inn.scale.set(0.072 * k, 0.15 * k, 0.02 * k); inn.position.set(0, 0.095 * k, -0.04 * k); p.add(inn);
       if (type === 'tip') { const t = part(DGEO.cone, eM, p, 0, 0.2 * k, -0.03 * k); t.scale.set(0.08 * k, 0.1 * k, 0.045 * k); t.rotation.x = -1.15; }
     } else if (type === 'floppy' || type === 'long') {
-      const a = hitOn(probe, sx * 6, pill ? S.r * 1.45 : H * 0.8, pill ? earZ : 0.02, -sx, 0, 0);
+      const a = hitOn(probe, sx * 6, pill ? S.r * 1.45 : H * (b.earY || 0.8), pill ? earZ : 0.02, -sx, 0, 0);
       p.position.copy(a.p); p.scale.set(eS[0], eS[1], eS[2]);
       if (b.earSplay) p.rotation.z = sx * b.earSplay;   // hang a little clear of the head (Weimaraner)
       const L = type === 'long' ? 0.27 : 0.18;
@@ -1772,6 +1822,17 @@ const THEMES = {
   store: { sky: [0x3a86d8, 0xd0ecff, 0xffe8d0], fog: 0xd8ecfa, hemi: [0xf8fbff, 0x8a8478, 1.6], sun: [0xfff8ec, 2.0], sunSprite: 0xfff6dc,
     top: '#d9d2c4', lip: '#bfb6a6', dirt: '#8a8478', rock: '#7d7a74', spike: '#6f6c66', cloud: '#ffffff', tufts: ['#5ea94b'], flowers: ['#ffffff'],
     tree: 'round', leaves: ['#4fa83d'], trunk: '#7a5230', weather: 'none', house: '#7fd0a8' },
+  sunset: { sky: [0x3a2a7a, 0xff9a6a, 0xffd08a], fog: 0xffb48a, hemi: [0xffe0c8, 0x7a5a6a, 1.25], sun: [0xffb070, 2.4], sunSprite: 0xff9a50,
+    top: '#f0d08a', lip: '#d8b070', dirt: '#a8784a', rock: '#7a5a4a', spike: '#6a4a3a', cloud: '#ffd0b0',
+    tufts: ['#7cc95e', '#5fae45', '#e9cf86'], flowers: ['#ff8a6a', '#ffd23f', '#ffffff'],
+    tree: 'palm', leaves: ['#3fae4a', '#58c45a', '#2f9a3f'], trunk: '#a8743e', weather: 'none', sea: '#2a6aa8' },
+  spooky: { sky: [0x07071a, 0x26184a, 0x5a3a6a], fog: 0x241c3c, hemi: [0xb8a8ff, 0x2a2030, 1.2], sun: [0xb8c0ff, 1.8], sunSprite: 0xe8ecff,
+    top: '#4a5a3a', lip: '#3a4a2e', dirt: '#3a2e2a', rock: '#2a2228', spike: '#3a2e38', cloud: '#4a4060',
+    tufts: ['#3a4a30', '#4f5f3a', '#2f3a28'], flowers: ['#a070ff', '#ff8a1a', '#c8ffb0'], glowFlowers: true,
+    tree: 'dead', leaves: ['#2a1a18'], trunk: '#3a2a28', weather: 'fireflies' },
+  laundry: { sky: [0x4fa8e8, 0xdaf2ff, 0xf4fbff], fog: 0xe2f4ff, hemi: [0xf4fbff, 0x8ab0c8, 1.55], sun: [0xfff8f0, 2.0], sunSprite: 0xfff8e0,
+    top: '#cfeaf5', lip: '#9fd0e6', dirt: '#7aa8c0', rock: '#8ab0c8', spike: '#bfe6f2', cloud: '#ffffff', tufts: ['#ffffff'], flowers: ['#ffffff'],
+    tree: 'round', leaves: ['#7fd0a8'], trunk: '#7a5230', weather: 'bubbles', house: '#b8dcf0' },
 };
 let TH = THEMES.meadow;
 function applyTheme(t) {
@@ -2846,8 +2907,252 @@ const TWIST_MAPS = [
     ];
   } },
 ];
+// ---- more maps: a pirate ship, a dog-show agility course, a haunted boneyard and a laundry room
+function shipFlagTex() {
+  return canvasTex(128, 96, (c, w, h) => {
+    c.fillStyle = '#1a1a22'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ffffff';
+    const paw = (x, y, k) => { c.beginPath(); c.ellipse(x, y + 8 * k, 13 * k, 11 * k, 0, 0, TAU); c.fill(); for (const [dx, dy] of [[-14, -8], [-5, -16], [5, -16], [14, -8]]) { c.beginPath(); c.ellipse(x + dx * k, y + dy * k, 5 * k, 6 * k, 0, 0, TAU); c.fill(); } };
+    paw(64, 50, 1.4);
+  });
+}
+function addBarrel(x, z, y = 0, k = 1) {
+  fcyl(x, y, z, 0.5 * k, 1.1 * k, '#8a5428', true, 12);
+  for (const t of [0.2, 0.85]) mk(GEO.cyl, toon('#4a4a50'), 0.52 * k, 0.07 * k, 0.52 * k, x, y + t * k, z, arenaRoot, false);
+}
+function addTombstone(x, z, y = 0, rot = 0, k = 1) {
+  const st = toon('#8d8a96'), w = 0.95 * k, h = 1.05 * k;
+  addBox(x, y, z, Math.abs(Math.cos(rot)) > 0.5 ? w : 0.28, h, Math.abs(Math.cos(rot)) > 0.5 ? 0.28 : w, st, 'wood');
+  const top = mk(GEO.cyl, st, w / 2, 0.28, w / 2, x, y + h, z, arenaRoot); top.rotation.x = Math.PI / 2; top.rotation.z = rot;
+  if (Math.abs(Math.cos(rot)) <= 0.5) top.rotation.set(0, 0, Math.PI / 2);
+  const t = mk(GEO.box, basic('#5d5a66'), w * 0.5, 0.07, 0.05, x + Math.sin(rot) * 0.15, y + h * 0.7, z + Math.cos(rot) * 0.15, arenaRoot, false); t.rotation.y = rot;
+}
+function addPumpkin(x, z, y = 0, k = 1) {
+  const p = dsph(x, y + 0.32 * k, z, 0.42 * k, '#ff8a1a', 0.75);
+  mk(GEO.cyl, toon('#4a7a2a'), 0.06 * k, 0.18 * k, 0.06 * k, x, y + 0.7 * k, z, arenaRoot, false);
+  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
+  gl.position.set(x, y + 0.35 * k, z); gl.scale.setScalar(1.8 * k); arenaRoot.add(gl);
+  return p;
+}
+const NEW_OUTDOOR_MAPS = [
+  { id: 'ship', theme: 'sunset', name: 'Pirate Pup Ship', desc: 'Sail deck, crow\'s nest, walk the plank', build() {
+    addSea(TH.sea);
+    const deck = deckMat(), hull = '#6b3f22', hullD = '#4a2a16', gold = '#e8c24a';
+    // main deck, x -13..13 (bow points +x)
+    addBox(0, -0.6, 0, 26, 0.6, 9, deck, 'wood');
+    db(0, -3.4, 0, 25.6, 2.8, 8.6, hull); db(0, -5.0, 0, 21, 1.6, 6.2, hullD);
+    for (const s of [-1, 1]) { db(0, -1.05, s * 4.56, 26, 0.3, 0.1, gold); db(0, -2.6, s * 4.36, 25, 0.22, 0.1, hullD); }
+    // the bow: a wedge out front (wood deck on top, hull underneath)
+    const bowTop = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.6, 3), deck); bowTop.rotation.y = Math.PI / 2; bowTop.position.set(15.6, -0.3, 0); bowTop.receiveShadow = true; arenaRoot.add(bowTop);
+    const bowHull = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 3.6, 4.4, 3), toon(hull)); bowHull.rotation.y = Math.PI / 2; bowHull.position.set(15.4, -2.8, 0); arenaRoot.add(bowHull);
+    for (const [x0, x1, hw] of [[13, 15.6, 3.4], [15.6, 18.2, 1.9], [18.2, 20.2, 0.7]]) colliders.push({ t: 'box', x0, x1, y0: -0.6, y1: 0, z0: -hw, z1: hw, kind: 'wood' });
+    mk(GEO.cyl, toon(hull), 0.14, 5, 0.14, 22.4, 1.0, 0, arenaRoot).rotation.z = -1.1;   // bowsprit
+    // raised stern deck with the ship's wheel, steps up from the main deck
+    addBox(-10.5, 0, 0, 5, 2.2, 9, deck, 'wood');
+    db(-10.5, 0, 0, 5.05, 2.15, 9.05, hull);
+    addBox(-7.5, 0, 0, 1.0, 1.45, 2.4, deck, 'wood'); addBox(-6.5, 0, 0, 1.0, 0.72, 2.4, deck, 'wood');
+    { const wh = new THREE.Group(); wh.position.set(-9.2, 3.2, 0); wh.rotation.y = Math.PI / 2; arenaRoot.add(wh);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 6, 18), toon('#7a4a2a')); wh.add(ring);
+      for (let i = 0; i < 8; i++) { const sp = mk(GEO.box, toon('#7a4a2a'), 0.06, 1.4, 0.06, 0, 0, 0, wh, false); sp.rotation.z = i * Math.PI / 8; }
+      fcyl(-9.2, 2.2, 0, 0.16, 1.0, '#5a3a22'); }
+    for (const z of [-2.6, 0, 2.6]) db(-13.05, -1.6, z, 0.1, 0.7, 1.0, '#ffd88a');   // cabin windows
+    db(-13.0, 2.2, 0, 0.3, 0.8, 9, hull);   // stern rail
+    for (const s of [-1, 1]) db(-10.5, 2.2, s * 4.45, 5, 0.8, 0.12, hull);
+    addBox(-11.8, 2.2, -3.2, 1.5, 0.9, 1.0, toon(gold), 'wood'); db(-11.8, 3.1, -3.2, 1.55, 0.22, 1.05, '#c99a2a');   // treasure chest
+    // the mast: a big sail (cover from shots up high) and a crow's nest you reach with the deck pad
+    fcyl(1, 0, 0, 0.32, 13, '#7a4a2a', true, 12);
+    addBox(1.2, 3.2, 0, 0.14, 3.8, 8.2, toon('#f4ead6'), 'wood');
+    db(1.2, 7.05, 0, 0.3, 0.2, 8.6, '#7a4a2a'); db(1.2, 3.0, 0, 0.3, 0.2, 8.6, '#7a4a2a');
+    db(1.28, 4.5, 0, 0.02, 1.2, 8.2, '#d8333a');   // a red stripe across the sail
+    colliders.push({ t: 'cyl', x: 1, z: 0, r: 1.75, y0: 8.3, y1: 8.6, kind: 'wood' });
+    { const nest = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.5, 0.3, 16), toon('#7a4a2a')); nest.position.set(1, 8.45, 0); arenaRoot.add(nest);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.7, 16, 1, true), new THREE.MeshToonMaterial({ color: '#8a5428', gradientMap: gradTex, side: THREE.DoubleSide })); rim.position.set(1, 8.95, 0); arenaRoot.add(rim); }
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.5), new THREE.MeshBasicMaterial({ map: shipFlagTex(), side: THREE.DoubleSide }));
+    flag.position.set(2.1, 12.2, 0); arenaRoot.add(flag);
+    // rails along the sides (with gaps to get knocked through), cannons, barrels and the plank
+    for (const s of [-1, 1]) for (const [x0, x1] of [[-7, -1.5], [2.5, 8], [10, 13]]) addBox((x0 + x1) / 2, 0, s * 4.35, x1 - x0, 0.7, 0.2, toon(hull), 'wood');
+    for (const [x, s] of [[-3.5, 1], [5.5, 1], [-3.5, -1], [5.5, -1]]) {
+      addBox(x, 0, s * 3.55, 1.3, 0.5, 1.0, toon('#5a3a22'), 'wood');
+      const b = mk(GEO.cyl, toon('#26262c'), 0.24, 1.6, 0.24, x, 0.75, s * 3.85, arenaRoot); b.rotation.x = Math.PI / 2;
+    }
+    addBarrel(-5.5, -2.8); addBarrel(-5.5, 2.8); addBarrel(10.5, 2.8); addBarrel(11.4, 2.2, 0, 0.8); addBarrel(9.5, -2.9);
+    addBox(4, -0.2, 6.6, 0.9, 0.2, 4.2, deck, 'wood');   // walk the plank!
+    // two sandy islets with palms, reached by pads off the deck
+    addIsland(-4, 17, 4.5, 0.4, 2.4, { spawn: false }); addIsland(10, -17, 4.2, 1.0, 2.4, { spawn: false });
+    addTree(-5.5, 18.5, 0.4, 0.85); addTree(11.5, -18.2, 1.0, 0.8);
+    addBox(-2.6, 0.4, 18, 1.3, 0.8, 0.9, toon(gold), 'wood');
+    addPadTo(-4, 2.6, 0, -4, 16, 0.4); addPadTo(-4, 14.2, 0.4, -2.5, 1.5, 0);
+    addPadTo(10, -2.6, 0, 10, -16, 1.0); addPadTo(10, -14.5, 1.0, 8.5, -1.5, 0);
+    addPadTo(4.2, 2.4, 0, 1, -1.1, 8.6);
+    // where dogs spawn: three circles along the deck (it's a long rectangle)
+    for (const x of [-3, 5, 11]) islands.push({ x, z: 0, r: 4.3, top: 0, spawn: true, room: true });
+    let t = 0;
+    arena.tick = dt => { t += dt; flag.rotation.y = Math.sin(t * 2.2) * 0.25; };
+    return [
+      ...[[-5, 1.8], [-2, -2], [3, 2], [7, -1.5], [9, 1.5], [12, -1], [-1, 2.8], [15.5, 0], [-10.5, 1.5, 2.2], [-4, 17.5, 0.4]].map(([x, z, y = 0]) => ({ x, y, z, kind: 'bone' })),
+      { x: 4, y: 0, z: 8.2, kind: 'gold' }, { x: 1, y: 8.6, z: 1.1, kind: 'gold' },
+      { x: -4, y: 0.4, z: 15.5, kind: 'heart' }, { x: -10.5, y: 2.2, z: -1.5, kind: 'heart' },
+      { x: 7, y: 0, z: 0, kind: 'weapon' }, { x: -3, y: 0, z: 0, kind: 'weapon' }, { x: -11.5, y: 2.2, z: 2.5, kind: 'weapon' }, { x: 10, y: 1.0, z: -17.5, kind: 'weapon' },
+    ];
+  } },
+  { id: 'agility', theme: 'meadow', name: 'Agility Course', desc: 'Dog-show gear: A-frame, tunnel, weave poles', build() {
+    addIsland(0, 0, 18, 0, 3.2);
+    addIsland(-27, 6, 5, 1.5, 2.4, { spawn: false }); addIsland(26, -8, 5, 2.2, 2.4, { spawn: false });
+    const Y = '#ffd23f', B = '#2f74e0', R = '#e0453a', W = '#f4f4f0';
+    // dog walk: a long high plank with step ends
+    fb(-3, 1.9, -9, 10, 0.3, 1.0, W); db(-7.25, 2.2, -9, 1.5, 0.02, 1.0, Y); db(1.25, 2.2, -9, 1.5, 0.02, 1.0, Y);
+    for (const x of [-6, -3, 0]) for (const s of [-1, 1]) db(x, 0, -9 + s * 0.35, 0.12, 1.9, 0.12, '#888c94');
+    for (const [x, h] of [[-8.5, 1.45], [-9.4, 0.72], [2.5, 1.45], [3.4, 0.72]]) fb(x, 0, -9, 0.9, h, 1.0, Y);
+    // A-frame: steps underneath, two painted slopes on top
+    [0.6, 1.2, 1.8, 2.4, 1.8, 1.2, 0.6].forEach((h, i) => addBox(5.6 + i * 0.8, 0, -6, 0.8, h, 2.4, toon(i === 3 ? R : B), 'wood'));
+    for (const s of [-1, 1]) { const sl = db(8 + s * 1.45, 1.2, -6, 3.3, 0.08, 2.5, s < 0 ? B : Y); sl.rotation.z = -s * 0.66; sl.position.y = 1.32; }
+    // tunnel: walls + roof you can run through (or on top of)
+    addBox(-13.1, 0, 6, 0.2, 1.7, 8, toon(R), 'wood'); addBox(-10.9, 0, 6, 0.2, 1.7, 8, toon(R), 'wood'); addBox(-12, 1.7, 6, 2.4, 0.2, 8, toon(R), 'wood');
+    { const tg = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 8, 18, 1, true, Math.PI / 2, Math.PI), new THREE.MeshToonMaterial({ color: B, gradientMap: gradTex, side: THREE.DoubleSide }));
+      tg.rotation.x = Math.PI / 2; tg.position.set(-12, 0.6, 6); arenaRoot.add(tg);
+      for (const z of [2.6, 4.4, 6.2, 8.0, 9.6]) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 6, 18, Math.PI), toon(Y)); r.position.set(-12, 0.6, z); arenaRoot.add(r); } }
+    // weave poles
+    for (let i = 0; i < 8; i++) { fcyl(2 + i * 1.05, 0, 8, 0.08, 1.15, i % 2 ? R : W, true, 8); dsph(2 + i * 1.05, 1.18, 8, 0.1, Y); }
+    // hurdles: bars you have to hop
+    for (const x of [-4, 0, 4]) {
+      for (const s of [-1, 1]) fcyl(x, 0, -14 + s * 1.15, 0.1, 1.0, W, true, 8);
+      addBox(x, 0.5, -14, 0.1, 0.12, 2.3, toon(R), 'wood');
+    }
+    // tyre jump, pause table, bleachers
+    for (const s of [-1, 1]) fcyl(-3 + s * 1.25, 0, 5, 0.12, 2.4, W, true, 8);
+    addBox(-3, 2.4, 5, 2.7, 0.18, 0.25, toon(B), 'wood');
+    { const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.18, 8, 22), toon('#2a2a30')); tyre.position.set(-3, 1.25, 5); arenaRoot.add(tyre);
+      for (const s of [-1, 1]) db(-3 + s * 0.82, 1.2, 5, 0.6, 0.04, 0.04, '#888c94'); }
+    fb(0, 0, 0, 1.8, 0.7, 1.8, B); db(0, 0.7, 0, 1.6, 0.03, 1.6, Y);
+    [[0.5, 13.2], [1.0, 14.0], [1.5, 14.8]].forEach(([h, z], i) => fb(0, 0, z, 7, h, 0.8, i % 2 ? '#c88a55' : '#a8703f'));
+    // ribbon flags round the ring, a judge's booth and a couple of trees
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * TAU + 0.2, x = Math.cos(a) * 16.8, z = Math.sin(a) * 16.8;
+      mk(GEO.cyl, toon('#ffffff'), 0.05, 2.2, 0.05, x, 1.1, z, arenaRoot, false);
+      const f = mk(GEO.cone, toon([R, Y, B][k % 3]), 0.28, 0.5, 0.05, x, 2.0, z, arenaRoot, false); f.rotation.z = Math.PI / 2;
+    }
+    addDoghouse(26.5, -9.8, 2.2); addTree(-14, -8); addTree(14, 9); addTree(-27.5, 8, 1.5, 0.8);
+    addPadTo(-16, 3, 0, -25, 6, 1.5); addPadTo(-23.2, 5, 1.5, -12.5, 0.5, 0);
+    addPadTo(15.5, -6, 0, 25, -8, 2.2); addPadTo(22.5, -6.5, 2.2, 11, -2, 0);
+    return [
+      ...[[-6, 2], [5, 3], [-2, -4], [10, 1], [-8, -3], [4, 11], [-5, 12], [12, -12], [-14, -2]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: -3, y: 2.2, z: -9, kind: 'gold' }, { x: 8, y: 2.4, z: -6, kind: 'gold' },
+      { x: 0, y: 0.7, z: 0, kind: 'heart' }, { x: -27, y: 1.5, z: 4, kind: 'heart' },
+      { x: 9, y: 0, z: 4, kind: 'weapon' }, { x: -10, y: 0, z: -12, kind: 'weapon' }, { x: -25.5, y: 1.5, z: 6.5, kind: 'weapon' }, { x: 24.5, y: 2.2, z: -6.5, kind: 'weapon' },
+    ];
+  } },
+  { id: 'boneyard', theme: 'spooky', name: 'Haunted Boneyard', desc: 'Tombstones, a crypt, a giant bone bridge', build() {
+    addIsland(0, 0, 15, 0, 3.2);
+    addIsland(25, 0, 6, 0, 2.8);
+    addIsland(-6, -22, 3.6, 2.6, 2, { spawn: false });
+    const stone = '#7d7a88';
+    // the crypt: a stone tomb with a flat roof (pad up), dark doorway
+    addBox(-6, 0, -6, 5, 3.2, 4, toon(stone), 'wood');
+    db(-6, 3.2, -6, 5.4, 0.25, 4.4, '#6a6776');
+    db(-6, 0, -3.97, 1.4, 2.1, 0.06, '#15121c');
+    for (const s of [-1, 1]) fcyl(-6 + s * 1.2, 0, -3.7, 0.18, 2.6, '#9a97a6', true, 10);
+    addPadTo(-2.4, -2.6, 0, -6, -6.5, 3.45);
+    // rows of tombstones (good cover)
+    [[-7, 5], [-5, 6.5], [-3, 5], [-1, 6.5], [1, 5], [5, 5], [7, 6.5], [-6, 8.8], [-2, 9.2], [2, 8.8], [6, 9.2]].forEach(([x, z], i) => addTombstone(x, z, 0, 0, i % 3 ? 1 : 1.2));
+    addTombstone(9, -6, 0, Math.PI / 2); addTombstone(10, -3.5, 0, Math.PI / 2);
+    // iron fence along the back edge
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * 0.62 + i * 0.09, x = Math.cos(a) * 14.2, z = Math.sin(a) * 14.2;
+      fcyl(x, 0, z, 0.07, 1.6, '#2a2a32', true, 6); mk(GEO.cone, toon('#2a2a32'), 0.1, 0.2, 0.1, x, 1.7, z, arenaRoot, false);
+    }
+    // a giant bone for a bridge to the bell-tower island
+    addBox(17, -0.3, 0, 5.2, 0.3, 2.0, toon('#efe6d0'), 'wood');
+    { const sh = mk(GEO.cyl, toon('#efe6d0'), 0.75, 5.4, 0.75, 17, -0.8, 0, arenaRoot); sh.rotation.z = Math.PI / 2;
+      for (const x of [14.3, 19.7]) for (const s of [-1, 1]) dsph(x, -0.75, s * 0.75, 0.95, '#efe6d0'); }
+    // bell tower: pad to the top
+    addBox(27.5, 0, 2, 3, 5, 3, toon(stone), 'wood');
+    db(27.5, 5, 2, 3.3, 0.2, 3.3, '#6a6776');
+    for (const [dx, dz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) db(27.5 + dx, 5.2, 2 + dz, 0.3, 1.8, 0.3, '#6a6776');
+    db(27.5, 7, 2, 3.3, 0.3, 3.3, '#4a4656');
+    { const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.65, 0.9, 12), toon('#c9a24a')); bell.position.set(27.5, 6.4, 2); arenaRoot.add(bell); }
+    addPadTo(23.2, -2.5, 0, 27.5, 1.3, 5);
+    // the little ghost islet, out in the dark
+    addTombstone(-6, -22.5, 2.6, 0, 1.3);
+    addPadTo(-2, -12.5, 0, -5.5, -21, 2.6); addPadTo(-6, -19.4, 2.6, -2.5, -7.8, 0);
+    addPadTo(29.5, -3, 0, 6, -2, 0);
+    // dead trees, pumpkins, and ghosts drifting about
+    addTree(9, 2); addTree(-11, 2); addTree(24, 4.5, 0, 0.8); addTree(-9.5, -11);
+    for (const [x, z] of [[-4, 2.5], [3, -1.5], [8, 8], [-10, 7], [22.5, -3.5], [26, -4]]) addPumpkin(x, z);
+    const ghosts = [];
+    const gtex = emojiTex('👻');
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, transparent: true, opacity: 0.55, depthWrite: false }));
+      g.scale.setScalar(1.4); arenaRoot.add(g); ghosts.push({ g, a: i / 6 * TAU, r: 6 + (i % 3) * 3.5, y: 3 + (i % 2) * 2, s: 0.25 + (i % 3) * 0.08 });
+    }
+    let t = 0;
+    arena.tick = dt => {
+      t += dt;
+      for (const q of ghosts) { const a = q.a + t * q.s; q.g.position.set(Math.cos(a) * q.r, q.y + Math.sin(t * 1.3 + q.a) * 0.5, Math.sin(a) * q.r); q.g.material.opacity = 0.35 + Math.sin(t * 0.9 + q.a) * 0.2; }
+    };
+    return [
+      ...[[-3, 3], [4, -3], [8.5, 5.5], [-9, 2], [0, -10], [6, -9], [-4, 11.5], [11, 0], [3, 7.2], [23, 3]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: -6, y: 3.2, z: -7, kind: 'gold' }, { x: 27.5, y: 5, z: 2.8, kind: 'gold' },
+      { x: -6, y: 2.6, z: -20.8, kind: 'heart' }, { x: 0, y: 0, z: 2, kind: 'heart' },
+      { x: -11, y: 0, z: -3, kind: 'weapon' }, { x: 11, y: 0, z: 5, kind: 'weapon' }, { x: 5, y: 0, z: -5.5, kind: 'weapon' }, { x: 26, y: 0, z: -2, kind: 'weapon' },
+    ];
+  } },
+];
+const NEW_HOUSE_MAPS = [
+  { id: 'laundry', theme: 'laundry', name: 'Laundry Room', desc: 'Washer, dryer, sock piles and an ironing board', build() {
+    addRoom({ x: 0, z: 0, w: 26, d: 20, floor: 'tile', tint: '#f4f8fc', wall: '#cfe4f2', trim: '#ffffff', walls: 'nw', wallH: 6.5, side: '#e2eef6', band: '#7a98b0' });
+    addWindow(5, 3, -9.45, 4, 2.2); addWindow(-12.45, 3.2, -2, 3, 2, 'w');
+    // washer + dryer against the back wall (pad up onto them), round glass doors, the dryer tumbles
+    const drum = [];
+    for (const [x, col, dryer] of [[-7, '#f4f6f8', false], [-3.6, '#eef2f6', true]]) {
+      addBox(x, 0, -8.3, 3.1, 3.2, 2.8, toon(col), 'wood');
+      db(x, 3.2, -9.3, 3.1, 0.6, 0.6, '#d8dde3');
+      for (let i = 0; i < 3; i++) dsph(x - 0.9 + i * 0.6, 3.5, -8.98, 0.1, i === 0 ? '#45d07a' : '#9aa3ad');
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.12, 8, 24), toon('#b8c0c8')); ring.position.set(x, 1.6, -6.85); arenaRoot.add(ring);
+      const glass = mk(GEO.cyl, new THREE.MeshBasicMaterial({ color: dryer ? 0x2a3a4a : 0x4a8ac8, transparent: true, opacity: 0.85 }), 0.9, 0.04, 0.9, x, 1.6, -6.88, arenaRoot, false); glass.rotation.x = Math.PI / 2;
+      if (dryer) { const g = new THREE.Group(); g.position.set(x, 1.6, -6.95); arenaRoot.add(g); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; const s = mk(GEO.sph, toon(['#ff6b8a', '#ffd23f', '#5fd0ff', '#7dff9a', '#c9a7ff', '#ffffff'][i]), 0.22, 0.16, 0.05, Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0, g, false); s.rotation.z = a; } drum.push(g); }
+      else for (let i = 0; i < 5; i++) dsph(x + (i - 2) * 0.32, 1.1 + (i % 2) * 0.25, -6.9, 0.14, '#e8f6ff');
+    }
+    addPadTo(-5.3, -4.6, 0, -6, -8.4, 3.2);
+    // big box of dryer sheets and a detergent tub: steps
+    fb(1.6, 0, -8.4, 2.2, 1.2, 1.5, '#8ad0ff'); db(1.6, 1.2, -8.4, 2.0, 0.02, 1.3, '#ffffff');
+    fcyl(-10.6, 0, -8.2, 0.75, 1.6, '#ff7b3b'); fcyl(-10.6, 1.6, -8.2, 0.3, 0.3, '#ffffff', false);
+    // shelf on the west wall with bottles
+    for (const y of [1.8, 3.6]) { fb(-11.7, y, 2, 1.4, 0.18, 5, '#ffffff'); for (let i = 0; i < 4; i++) fcyl(-11.8, y + 0.18, 0.2 + i * 1.2, 0.22, 0.6 + (i % 2) * 0.25, ['#2f74e0', '#ff4fa8', '#45d07a', '#ffd23f'][i], false, 10); }
+    // ironing board (walk underneath, stand on top) with the iron
+    fb(4, 1.5, -2, 5, 0.15, 1.3, '#9fd0f0');
+    for (const s of [-1, 1]) { const l = db(4 + s * 0.6, 0, -2, 0.08, 1.7, 0.08, '#b8c0c8'); l.rotation.z = s * 0.35; }
+    db(5.6, 1.65, -2, 0.9, 0.35, 0.5, '#5a5c60'); db(5.6, 2.0, -2, 0.5, 0.12, 0.12, '#2a2a2e');
+    // laundry baskets heaped with clothes, and a mountain of socks
+    for (const [x, z] of [[8, 5], [-2, 6]]) {
+      fcyl(x, 0, z, 1.15, 1.1, '#d9b87a', true, 14);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; dsph(x + Math.cos(a) * 0.55, 1.15, z + Math.sin(a) * 0.55, 0.38, ['#ff6b8a', '#5fd0ff', '#ffffff', '#ffd23f', '#7dff9a', '#c9a7ff'][i], 0.6); }
+    }
+    for (const [x, z, r, c] of [[10.5, -5, 0.6, '#ff6b8a'], [11.2, -4.2, 0.5, '#5fd0ff'], [9.8, -4.2, 0.55, '#ffd23f'], [10.6, -4.5, 0.5, '#ffffff'], [11, -5.6, 0.45, '#7dff9a']]) dsph(x, r * 0.8 + (c === '#ffffff' ? 0.6 : 0), z, r, c, 0.8);
+    colliders.push({ t: 'cyl', x: 10.6, z: -4.7, r: 1.3, y0: 0, y1: 1.0, kind: 'wood' });
+    // a clothesline across the room with socks
+    for (const x of [-12, 12]) db(x, 0, 3, 0.15, 5.2, 0.15, '#b8c0c8');
+    db(0, 5, 3, 24, 0.04, 0.04, '#ffffff');
+    for (let i = 0; i < 9; i++) { const x = -9 + i * 2.2; db(x, 4.1, 3, 0.35, 0.9, 0.08, ['#ff6b8a', '#5fd0ff', '#ffd23f', '#7dff9a', '#c9a7ff'][i % 5]); db(x + 0.15, 4.1, 3, 0.4, 0.25, 0.08, ['#ff6b8a', '#5fd0ff', '#ffd23f', '#7dff9a', '#c9a7ff'][i % 5]); }
+    // side islets: the folding table and the lost-sock shelf
+    islet(21, 4, 8, 7, 1.6, 'tile', '#f4f8fc', '#e2eef6', '#7a98b0');
+    fb(21.5, 1.6, 6, 3.5, 0.9, 1.4, '#ffffff');
+    islet(-4, 18, 8, 6, 0.8, 'tile', '#f4f8fc', '#e2eef6', '#7a98b0');
+    fcyl(-6, 0.8, 18.5, 0.9, 0.9, '#d9b87a', true, 14);
+    addPadTo(11, 1, 0, 20, 3, 1.6); addPadTo(23.5, 2.2, 1.6, 9, -0.5, 0);
+    addPadTo(-3.5, 8.6, 0, -3.5, 17, 0.8); addPadTo(-1.5, 19.4, 0.8, -4, 3.5, 0);
+    arena.tick = dt => { for (const g of drum) g.rotation.z += dt * 3; };
+    return [
+      ...[[-6, -2], [0, 2], [5, 2.5], [-9, 4.5], [9, -1.5], [2, -4.5], [-3, -4], [11, 7.5], [-10, -3.5]].map(([x, z]) => ({ x, y: 0, z, kind: 'bone' })),
+      { x: -7, y: 3.2, z: -8.3, kind: 'gold' }, { x: 3.5, y: 1.65, z: -2, kind: 'gold' },
+      { x: 20, y: 1.6, z: 3, kind: 'heart' }, { x: -10, y: 0, z: 7.5, kind: 'heart' },
+      { x: -4, y: 0.8, z: 17, kind: 'weapon' }, { x: 5.5, y: 0, z: 7, kind: 'weapon' }, { x: 10, y: 0, z: -8, kind: 'weapon' }, { x: -3.6, y: 3.2, z: -8.3, kind: 'weapon' },
+    ];
+  } },
+];
 MAPS.push(...TWIST_MAPS);
+MAPS.push(...NEW_OUTDOOR_MAPS);
 MAPS.push(...HOUSE_MAPS);
+MAPS.push(...NEW_HOUSE_MAPS);
 const arena = { map: null };
 function disposeTree(root) { root.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); }); }
 function loadMap(id) {
@@ -3378,7 +3683,7 @@ function spawnDog(d) {
   else if (d.isPlayer) { for (const id in d.inv) d.inv[id] = WEAPONS[id].ammo; setWeapon(d, d.weapon); }   // you keep your guns (refilled) after a fall
   else if (d.loadout) applyLoadout(d, d.loadout);                                                 // Two-Gun bots keep their pair
   else { d.inv = { shotgun: Infinity }; setWeapon(d, 'shotgun'); }                                // bots drop theirs
-  d.offMap = false; d.recovUsed = 0; d.shell = null; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0; d.coneT = 0; d.coneCharge = false; d.vacT = 0; d.vacCd = 0; d.hydCd = 0; d.banT = 0; banArm(d);
+  d.offMap = false; d.recovUsed = 0; d.shell = null; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0; d.coneT = 0; d.coneCharge = false; d.vacT = 0; d.vacCd = 0; d.hydCd = 0; d.banT = 0; d.abCd = 0; d.abT = 0; d.bubbleT = 0; d.stompArm = false; banArm(d);
   d.alive = true; d.pct = 0; d.stunT = 0; d.airShots = 0; d.shieldT = 2; d.onGround = true; d.airT = 0;
   d.lastHitBy = null; d.lastHitT = -99; d.tumble.x = d.tumble.z = d.tumble.vx = d.tumble.vz = 0;
   d.m.root.visible = true;
@@ -3810,6 +4115,7 @@ function applyHit(att, tg, a) {
     banHit(att, tg, a); return;
   }
   if (tg.shieldT > 0) { Sound.shield(spatial(tg.pos)); burst(a.point, 4, '#8fe6ff', 3, 0.05, 0.3, 0); return; }
+  if (sniffing(att) && !a.sniffed) { a.sniffed = true; a.dmg *= 1.2; }   // Bloodhound on the scent
   if (tg.remote && att.coneCharge) { att.coneCharge = false; a.cone = 1; }
   if (tg.remote) { if (att.ambushT > 0) { a.dmg *= 1.3; a.kb *= 1.35; addNum(tmpB.set(a.point.x, a.point.y + 0.8, a.point.z), '👻 AMBUSH!', '#d6ecff', 22); } netRemoteHit(att, tg, a); return; }
   if (tg.stats.boneShield > 0 && tg.boneCd <= 0) {   // Bone Shield eats the whole hit
@@ -4014,10 +4320,11 @@ function recoveryDistance(d) {
 function recoveryBudget(dist, d) { return clamp(1 + Math.ceil(dist / 5), 2, 6) + (d.isPlayer ? 1 : 0) + d.stats.recovBonus; }
 function updateRecovery(d) {
   const off = !d.onGround && groundHeightAt(d.pos.x, d.pos.z, d.pos.y + 0.5) === -Infinity;
+  if (d.onGround) { d.recovUsed = 0; d.recovMax = 0; }   // shots only come back once your paws touch the ground
   if (!off) { d.offMap = false; return; }
   const dist = recoveryDistance(d), budget = recoveryBudget(dist, d);
-  if (!d.offMap) { d.offMap = true; d.recovUsed = 0; d.recovMax = budget; }
-  else d.recovMax = Math.max(d.recovMax, budget);   // knocked even farther? you get the extra shots you need
+  d.offMap = true;
+  d.recovMax = Math.max(d.recovMax, budget);   // knocked even farther? you get the extra shots you need (but flying over an island doesn't refill them)
   d.recovDist = dist;
 }
 function onIce(d) {
@@ -4063,6 +4370,7 @@ function stepDog(d, dt) {
   for (let i = 0; i < n; i++) { d.pos.addScaledVector(d.vel, h); if (collideDog(d)) ground = true; }
   const wasAir = !d.onGround;
   d.onGround = ground;
+  if (ground && d.stompArm) { d.stompArm = false; stompWave(d, 7, 1.3); }   // Great Dane ground pound lands
   if (ground && wasAir && d.airT > 0.35) {
     d.m.squash = 0.18;
     burst(tmpA.set(d.pos.x, d.pos.y + 0.05, d.pos.z), 6, '#d6c49a', 2.5, 0.08, 0.4, 2);
@@ -4136,7 +4444,7 @@ function updateAI(d, dt, canShoot) {
     let best = null, bs = Infinity;
     for (const o of dogs) {
       if (o === d || !o.alive || ally(d, o)) continue;
-      if (cloaked(o) && o.pos.distanceTo(d.pos) > 3.5) continue;   // can't target what you can't see
+      if (cloaked(o) && !sniffing(d) && o.pos.distanceTo(d.pos) > 3.5) continue;   // can't target what you can't see
       let sc = o.pos.distanceTo(d.pos);
       if (o === d.lastHitBy && G.time - d.lastHitT < 5) sc -= 10;
       sc -= Math.min(o.pct, 150) / 150 * 7;
@@ -4148,10 +4456,11 @@ function updateAI(d, dt, canShoot) {
     if (best !== ai.target) ai.react = D.react * rand(0.7, 1.4) * (best && best.isPlayer ? 1.6 : 1);   // slower to draw on you
     ai.target = best;
   }
-  if (ai.target && cloaked(ai.target) && ai.target.pos.distanceTo(d.pos) > 3.5) { ai.target = null; ai.retarget = rand(0.6, 1.2); }   // lost them
+  if (ai.target && cloaked(ai.target) && !sniffing(d) && ai.target.pos.distanceTo(d.pos) > 3.5) { ai.target = null; ai.retarget = rand(0.6, 1.2); }   // lost them
   const tg = ai.target;
   const wish = d.wish.set(0, 0, 0);
   if (d.b.cloak && !(d.cloakT > 0) && !(d.cloakCd > 0) && (d.pct > 75 || (tg && Math.random() < dt * 0.35))) tryCloak(d);
+  if (d.b.ab) botAbility(d, tg, dt);
   const groundBelow = groundHeightAt(d.pos.x, d.pos.z, d.pos.y + 0.5);
   // ---- Recovery: off the edge with nothing below -> steer back, rocket-jump with the shotgun
   if (!d.onGround && (groundBelow === -Infinity || groundBelow < d.pos.y - 8)) {
@@ -4300,6 +4609,103 @@ function setCloakLook(root, on, mat = CLOAK_MAT) {
   });
 }
 const cloaked = d => d.cloakT > 0 || (d.isPlayer && G.adm.invis);   // admin invisibility never wears off
+
+// ============================================================
+// Ability dogs: press E to use your breed's power, then it recharges
+// ============================================================
+const ABILITIES = {
+  dash:   { icon: '⚡', label: 'DASH',   cd: 4.5, col: '#ffe066' },
+  stomp:  { icon: '💥', label: 'STOMP',  cd: 7,   col: '#ffb070' },
+  roar:   { icon: '🦁', label: 'ROAR',   cd: 8,   col: '#ff9a4a' },
+  barrel: { icon: '🛢️', label: 'HEAL',   cd: 15,  col: '#7dff9a' },
+  bubble: { icon: '🫧', label: 'BUBBLE', cd: 13,  col: '#8fe6ff', dur: 4 },
+  sniff:  { icon: '👃', label: 'SNIFF',  cd: 14,  col: '#ffd23f', dur: 8 },
+};
+const sniffing = d => !!d && d.b.ab === 'sniff' && d.abT > 0;
+function tryAbility(d) {
+  const id = d.b.ab, A = ABILITIES[id];
+  if (!A || !d.alive || d.vacT > 0 || d.banT > 0) return false;
+  if (d.abCd > 0) {
+    if (d.isPlayer && Sound.throttle('abNo', 500)) { Sound.click(); G.center = { text: A.icon + ' ' + A.label + ' RECHARGING…', sub: Math.ceil(d.abCd) + 's', t: 0.8 }; }
+    return false;
+  }
+  d.abCd = A.cd; d.abT = A.dur || 0; d.abSeq = (d.abSeq | 0) + 1;
+  const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
+  if (id === 'dash') {
+    const up = Math.max(0, Math.sin(d.pitch));
+    d.vel.x = fx * 24; d.vel.z = fz * 24; d.vel.y = Math.max(d.vel.y, 4 + up * 9);
+    d.onGround = false; d.pos.y += 0.05; d.stunT = 0;
+  } else if (id === 'stomp') {
+    if (d.onGround) stompWave(d, 5.5, 1);
+    else { d.vel.x *= 0.3; d.vel.z *= 0.3; d.vel.y = -34; d.stompArm = true; }   // slam down: the shockwave hits when you land
+  } else if (id === 'roar') {
+    for (const q of dogs) {
+      if (q === d || !q.alive || ally(d, q)) continue;
+      const dx = q.pos.x - d.pos.x, dy = q.pos.y - d.pos.y, dz = q.pos.z - d.pos.z, dist = Math.hypot(dx, dz);
+      if (dist > 9 || Math.abs(dy) > 4 || (dx * fx + dz * fz) / (dist || 1) < 0.6) continue;
+      const dir = new V3(dx / (dist || 1), 0.45, dz / (dist || 1));
+      applyHit(d, q, { dmg: 6, kb: 15 * (1 - dist / 18), dir, crit: false, stun: 0.9, point: new V3(q.pos.x, q.pos.y + q.m.bodyY, q.pos.z), extra: true });
+    }
+  } else if (id === 'barrel') {
+    d.pct = Math.max(0, d.pct * 0.5 - 10); d.airJumps = Math.max(d.airJumps, 1);
+    if (d.isPlayer) G.center = { text: '🛢️ RESCUE BARREL', sub: 'Launch meter cooled off', t: 1.2 };
+  } else if (id === 'bubble') {
+    d.shieldT = A.dur; d.bubbleT = A.dur;
+    if (d.isPlayer) G.center = { text: '🫧 BUBBLE', sub: 'Blocks every hit · shooting pops it', t: 1.2 };
+  } else if (id === 'sniff') {
+    if (d.isPlayer) G.center = { text: '👃 SNIFF SNIFF', sub: 'Every dog is marked · +20% damage', t: 1.2 };
+  }
+  abilityFx(d, id);
+  return true;
+}
+// Great Dane landing (or stomping on the spot): everyone nearby gets knocked away
+function stompWave(d, R, k) {
+  for (const q of dogs) {
+    if (q === d || !q.alive || ally(d, q)) continue;
+    const dx = q.pos.x - d.pos.x, dy = q.pos.y - d.pos.y, dz = q.pos.z - d.pos.z, dist = Math.hypot(dx, dz);
+    if (dist > R || Math.abs(dy) > 2.5) continue;
+    const dir = dist > 0.1 ? new V3(dx / dist, 0.8, dz / dist) : new V3(0, 1, 0);
+    applyHit(d, q, { dmg: 9 * k, kb: 17 * k * (1 - dist / R * 0.5), dir, crit: false, stun: 0.3, point: new V3(q.pos.x, q.pos.y + q.m.bodyY, q.pos.z), extra: true });
+  }
+  stompFx(d, R);
+}
+function stompFx(d, R) {
+  const p = tmpC.set(d.pos.x, d.pos.y + 0.1, d.pos.z);
+  for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; burst(tmpB.set(p.x + Math.cos(a) * R * 0.5, p.y, p.z + Math.sin(a) * R * 0.5), 2, '#d6c49a', 5, 0.12, 0.5, 2); }
+  burst(p, 16, '#ffffff', 6, 0.14, 0.5, 3);
+  Sound.boom(d.isPlayer ? { vol: 1 } : spatial(d.pos));
+  if (P) { const dd = p.distanceTo(P.pos); if (dd < 12) G.shake = Math.max(G.shake, 0.8 * (1 - dd / 12)); }
+}
+// what everyone sees (also played for a friend's dog online)
+function abilityFx(d, id) {
+  const o = d.isPlayer ? { vol: 1 } : spatial(d.pos), c = tmpA.set(d.pos.x, d.pos.y + d.m.bodyY, d.pos.z);
+  if (id === 'dash') { burst(c, 14, '#ffe066', 5, 0.08, 0.35, 0); Sound.pad(o); }
+  else if (id === 'stomp') { if (d.remote || d.onGround) stompFx(d, 5.5); else burst(c, 8, '#ffffff', 3, 0.08, 0.3, 0); }
+  else if (id === 'roar') {
+    const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
+    for (let i = 1; i <= 6; i++) burst(tmpB.set(c.x + fx * i * 1.3, c.y, c.z + fz * i * 1.3), 3, i % 2 ? '#ffb070' : '#fff3c4', 2 + i * 0.6, 0.1 + i * 0.02, 0.4, 0);
+    addNum(tmpB.set(c.x, c.y + 1.2, c.z), 'ROAR!', '#ffb070', 30);
+    Sound.boom(o); Sound.bark();
+  } else if (id === 'barrel') { burst(c, 18, '#7dff9a', 4, 0.09, 0.6, -2); addNum(tmpB.set(c.x, c.y + 1, c.z), '+HEAL', '#7dff9a', 24); Sound.heal(); }
+  else if (id === 'bubble') { burst(c, 14, '#bff4ff', 3, 0.1, 0.5, -1); Sound.boing(o); }
+  else if (id === 'sniff') { burst(tmpB.set(c.x - Math.sin(d.yaw) * 0.5, c.y, c.z - Math.cos(d.yaw) * 0.5), 10, '#ffe9a0', 2, 0.06, 0.5, -1); Sound.cloak(true, o); }
+}
+// bots use their powers too
+function botAbility(d, tg, dt) {
+  const id = d.b.ab;
+  if (!id || d.abCd > 0 || !d.alive) return;
+  const dist = tg ? Math.hypot(tg.pos.x - d.pos.x, tg.pos.z - d.pos.z) : 99, dy = tg ? tg.pos.y - d.pos.y : 0;
+  if (id === 'dash') {
+    if (d.offMap && d.vel.y < 1) {   // dash home
+      const isl = nearestIslandFor(d);
+      if (isl) { d.yaw = Math.atan2(-(isl.x - d.pos.x), -(isl.z - d.pos.z)); d.pitch = 0.5; tryAbility(d); }
+    } else if (tg && d.onGround && dist > 9 && dist < 20 && Math.random() < dt * 0.4) tryAbility(d);
+  } else if (id === 'stomp') { if (tg && dist < 4.5 && Math.abs(dy) < 2 && Math.random() < dt * 3) tryAbility(d); }
+  else if (id === 'roar') { if (tg && dist < 7 && Math.abs(dy) < 3 && d.ai.los && Math.random() < dt * 2.5) tryAbility(d); }
+  else if (id === 'barrel') { if (d.pct > 90 && Math.random() < dt * 2) tryAbility(d); }
+  else if (id === 'bubble') { if (d.pct > 55 && G.time - d.lastHitT < 0.4) tryAbility(d); }
+  else if (id === 'sniff') { if (Math.random() < dt * 0.12) tryAbility(d); }
+}
 
 // ============================================================
 // Game modes (solo): KO Brawl, Weapon Race, King of the Hill
@@ -4918,6 +5324,9 @@ function update(dt) {
     d.fireCd -= dt;
     if (d.cloakT > 0) { d.cloakT -= dt; if (d.cloakT <= 0) uncloak(d, 'time'); } else if (d.cloakCd > 0) d.cloakCd -= dt;
     if (d.ambushT > 0) d.ambushT -= dt;
+    if (d.abCd > 0) d.abCd -= dt;
+    if (d.abT > 0) d.abT -= dt;
+    if (d.bubbleT > 0) { d.bubbleT -= dt; if (!(d.shieldT > 0)) { d.bubbleT = 0; if (d.isPlayer || spatial(d.pos).vol > 0.05) Sound.pop(); burst(tmpA.set(d.pos.x, d.pos.y + d.m.bodyY, d.pos.z), 10, '#bff4ff', 4, 0.08, 0.3, 0); } }
     if (d.coneT > 0) d.coneT -= dt;
     if (d.burstQ > 0) {
       d.burstT -= dt;
@@ -5017,7 +5426,7 @@ function syncDogVisuals(dt) {
     if (m.shield.visible) m.shield.material.opacity = 0.18 + Math.sin(G.time * 12) * 0.08;
     const ck = cloaked(d);
     if (ck !== !!m.cloaked || (ck && m.cloakWpn !== m.wpnId)) { setCloakLook(m.root, ck); m.cloaked = ck; m.cloakWpn = m.wpnId; }
-    m.root.visible = !(ck && d !== P && !ally(P, d));   // fully invisible to rivals (you still see your own ghost in the mini view; teammates see a shimmer)
+    m.root.visible = !(ck && d !== P && !ally(P, d) && !sniffing(P));   // fully invisible to rivals (you still see your own ghost in the mini view; teammates see a shimmer)
     animDog(m, d.t, Math.hypot(d.vel.x, d.vel.z), d.onGround, d.pitch, dt);
     if (d.vacT > 0) m.root.scale.multiplyScalar(0.25);   // squished in the Roomba's bin
     syncCone(d);
@@ -5239,6 +5648,34 @@ function drawCloakButton(c, x, y) {
   c.fillStyle = '#fff'; rr(c, x + r - 14, y - r - 2, 20, 20, 5); c.fill();
   c.fillStyle = '#2b1a10'; c.font = `13px ${FONT}`; c.fillText('E', x + r - 4, y - r + 9);
 }
+function drawAbilityButton(c, x, y) {
+  const A = ABILITIES[P.b.ab], r = 34, on = P.abT > 0 || P.bubbleT > 0 || P.stompArm, cd = P.abCd > 0 && !on, ready = !on && !cd;
+  c.fillStyle = 'rgba(25,18,10,0.6)'; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.fill();
+  if (on && A.dur) { c.strokeStyle = A.col; c.lineWidth = 6; c.beginPath(); c.arc(x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(Math.max(P.abT, P.bubbleT || 0) / A.dur, 0, 1)); c.stroke(); }
+  else if (cd) { c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - P.abCd / A.cd)); c.closePath(); c.fill(); }
+  else if (ready) { c.strokeStyle = '#7dff9a'; c.lineWidth = 3 + Math.sin(G.time * 5) * 1; c.beginPath(); c.arc(x, y, r - 2, 0, TAU); c.stroke(); }
+  c.globalAlpha = ready || on ? 1 : 0.55;
+  c.textAlign = 'center'; c.font = `30px ${FONT}`; otext(c, A.icon, x, y - 2, '#fff', 2);
+  c.globalAlpha = 1;
+  const lbl = on && A.dur ? Math.max(P.abT, P.bubbleT || 0).toFixed(1) + 's' : cd ? Math.ceil(P.abCd) + 's' : A.label;
+  c.font = `12px ${FONT}`; otext(c, lbl, x, y + r - 6, on ? A.col : ready ? '#7dff9a' : '#fff', 3);
+  c.fillStyle = '#fff'; rr(c, x + r - 14, y - r - 2, 20, 20, 5); c.fill();
+  c.fillStyle = '#2b1a10'; c.font = `13px ${FONT}`; c.fillText('E', x + r - 4, y - r + 9);
+}
+// Bloodhound: a marker over every rival, walls or no walls
+function drawSniffMarks(c) {
+  if (!P || !P.alive || !sniffing(P)) return;
+  c.textAlign = 'center';
+  for (const d of dogs) {
+    if (d === P || !d.alive || ally(P, d)) continue;
+    const s = toScreen(d.pos.x, d.pos.y + d.m.bodyY * 2 + 0.6, d.pos.z);
+    if (!s) continue;
+    const pulse = 1 + Math.sin(G.time * 6) * 0.12;
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 3; c.beginPath();
+    c.moveTo(s.x, s.y - 12 * pulse); c.lineTo(s.x + 9 * pulse, s.y); c.lineTo(s.x, s.y + 12 * pulse); c.lineTo(s.x - 9 * pulse, s.y); c.closePath(); c.stroke();
+    c.font = `11px ${FONT}`; otext(c, Math.round(d.pos.distanceTo(P.pos)) + 'm', s.x, s.y + 26, '#ffe9a0', 3);
+  }
+}
 function modeLine() {
   if (G.gmodeNow === 'race') return `🏁 YOUR WEAPON: ${(P.tier | 0) + 1} OF ${RACE.length}`;
   if (G.gmodeNow === 'hill') return `👑 FIRST TO ${G.hillGoal} POINTS`;
@@ -5438,6 +5875,7 @@ function drawHUD() {
   // player panel (bottom-left)
   const px = 14, py = vh - 112;
   if (P.b.cloak) drawCloakButton(c, px + 380 + 48, py + 49);
+  else if (P.b.ab) drawAbilityButton(c, px + 380 + 48, py + 49);
   c.fillStyle = 'rgba(25,18,10,0.6)'; rr(c, px, py, 380, 98, 16); c.fill();
   portraitCircle(c, P.bi, px + 45, py + 49, 34);
   c.textAlign = 'left'; c.font = `15px ${FONT}`;
@@ -5534,7 +5972,8 @@ function drawHUD() {
       c.globalAlpha = 1;
     }
   }
-  if (P.alive && P.shieldT > 0 && G.state === 'playing') { c.font = `15px ${FONT}`; otext(c, '🛡 spawn shield', cx, cy + 50, '#8fe6ff', 4); }
+  if (P.alive && P.shieldT > 0 && G.state === 'playing') { c.font = `15px ${FONT}`; otext(c, P.bubbleT > 0 ? '🫧 bubble ' + P.bubbleT.toFixed(1) + 's' : '🛡 spawn shield', cx, cy + 50, '#8fe6ff', 4); }
+  drawSniffMarks(c);
   if (G.state === 'playing' && !isLocked() && !G.allowUnlocked) { c.font = `22px ${FONT}`; otext(c, 'Click to capture the mouse', cx, cy + 130, '#fff', 5); }
   // vignette (hurt flash)
   const va = G.hurt * 0.6;
@@ -5590,7 +6029,7 @@ function renderPortrait(i, t, moving) {
 }
 const previews = [];
 const hexCol = n => '#' + n.toString(16).padStart(6, '0');
-const MAP_ICONS = { moon: '🌕', pond: '⛸️', disco: '🪩', bath: '🛁', pugrooms: '🟨', attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵' };
+const MAP_ICONS = { moon: '🌕', pond: '⛸️', disco: '🪩', bath: '🛁', pugrooms: '🟨', attic: '🎱', bedroom: '🛏️', kitchen: '🍳', backyard: '🌭', garage: '🔧', store: '🏪', random: '🎲', park: '🌳', bridge: '🍂', ring: '❄️', tower: '🍭', scatter: '🌙', beach: '🏝️', volcano: '🌋', mesa: '🌵', ship: '🏴‍☠️', agility: '🏅', boneyard: '🪦', laundry: '🧺' };
 function buildMenu() {
   const gridEl = $('breedGrid'); gridEl.innerHTML = '';
   BREEDS.forEach((b, i) => {
@@ -5868,7 +6307,7 @@ window.addEventListener('keydown', e => {
       else if (P && P.alive && /^(Digit|Numpad)[1-9]$/.test(e.code)) switchWeapon(P, hudSlots(P)[+e.code.slice(-1) - 1]);
       else if (P && P.alive && e.code === 'KeyQ') switchWeapon(P, P.prevWeapon);
       else if (P && P.alive && e.code === 'KeyB' && 'banhammer' in P.inv) switchWeapon(P, P.weapon === 'banhammer' ? (P.prevWeapon !== 'banhammer' ? P.prevWeapon : hudSlots(P)[0]) : 'banhammer');
-      else if (P && P.alive && e.code === 'KeyE' && G.state === 'playing') tryCloak(P);
+      else if (P && P.alive && e.code === 'KeyE' && G.state === 'playing') { if (P.b.ab) tryAbility(P); else tryCloak(P); }
       break;
     case 'paused': if (e.code === 'KeyP') resumeGame(); break;
     case 'lobby': break;
@@ -6367,7 +6806,7 @@ function netEntities() {
   const out = [];
   for (const d of dogs) {
     if (d.remote || !d.nid) continue;
-    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, sh: d.shell ? SHELL_IDS.indexOf(d.shell.id) + 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0), fx: (d.coneT > 0 ? 1 : 0) | (d.vacT > 0 ? 2 : 0), tt: netRopeOf(d),
+    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, sh: d.shell ? SHELL_IDS.indexOf(d.shell.id) + 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0), fx: (d.coneT > 0 ? 1 : 0) | (d.vacT > 0 ? 2 : 0), tt: netRopeOf(d), ab: d.abSeq | 0,
       s: [r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r1(d.vel.x), r1(d.vel.y), r1(d.vel.z), r2(d.yaw), r2(d.pitch), Math.round(d.pct), d.alive ? 1 : 0,
         Math.max(0, SLOTS.indexOf(d.weapon)), d.shieldT > 0 ? 1 : 0, d.level, d.deaths, d.fs || 0, r2(d.tumble.x), r2(d.tumble.z), d.onGround ? 1 : 0] });
   }
@@ -6587,6 +7026,9 @@ function netApply(d, rec, now) {
   const tt = Array.isArray(rec.tt) && typeof rec.tt[0] === 'string' ? [rec.tt[0], clamp(+rec.tt[1] || 5, 2, 8)] : null;
   if (tt && (!d.netRope || d.netRope[0] !== tt[0]) && Net.dogs.get(tt[0]) === P && P) G.center = { text: '🪢 ROPED!', sub: d.name + ' tied you up for ' + ROPE_DUR + 's', t: 2 };
   d.netRope = tt;
+  const abq = rec.ab | 0;
+  if (d.abSeq !== undefined && abq !== d.abSeq && d.alive && d.b.ab) abilityFx(d, d.b.ab);
+  d.abSeq = abq;
   const wasC = cloaked(d); d.cloakT = rec.c ? 1 : 0;
   if (wasC !== cloaked(d) && d.alive) Sound.cloak(!wasC, spatial(d.pos));
   const wid = SLOTS[s[10] | 0] || 'shotgun';
@@ -6933,7 +7375,7 @@ function stepGame(dt) {
 requestAnimationFrame(frame);
 
 // small hook for automated testing / tinkering from the console
-window.__DS = { HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
+window.__DS = { tryAbility, ABILITIES, stompWave, HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
 </script>
 </body>
 </html>
