@@ -4320,8 +4320,10 @@ function recoveryDistance(d) {
 function recoveryBudget(dist, d) { return clamp(1 + Math.ceil(dist / 5), 2, 6) + (d.isPlayer ? 1 : 0) + d.stats.recovBonus; }
 function updateRecovery(d) {
   const off = !d.onGround && groundHeightAt(d.pos.x, d.pos.z, d.pos.y + 0.5) === -Infinity;
-  if (d.onGround) { d.recovUsed = 0; d.recovMax = 0; }   // shots only come back once your paws touch the ground
-  if (!off) { d.offMap = false; return; }
+  // shots only come back once your paws are actually on the ground: flying back over an island
+  // keeps you in recovery mode (every shot still costs one) until you land
+  if (d.onGround) { d.offMap = false; d.recovUsed = 0; d.recovMax = 0; return; }
+  if (!off) return;
   const dist = recoveryDistance(d), budget = recoveryBudget(dist, d);
   d.offMap = true;
   d.recovMax = Math.max(d.recovMax, budget);   // knocked even farther? you get the extra shots you need (but flying over an island doesn't refill them)
