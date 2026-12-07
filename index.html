@@ -341,6 +341,8 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
       <div class="how"><span class="hi">🎯</span><span>Hold <b>right-click</b> to aim any gun · <b>Two-Gun</b> mode: pick 2 weapons, play with only those</span></div>
       <div class="how"><span class="hi">⭐</span><span>Level up, pick upgrades with <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></span></div>
       <div class="how"><span class="hi">👻</span><span><b>Weimaraner</b>: <kbd>E</kbd> to turn invisible for 9s (win 5 matches to unlock) — your next hit is an <b>ambush</b></span></div>
+      <div class="how"><span class="hi">⚡</span><span><b>Ability dogs</b> (Jack Russell, Great Dane, Chow Chow, Saint Bernard, Bichon, Bloodhound): <kbd>E</kbd> for their power</span></div>
+      <div class="how"><span class="hi">🍖</span><span>Grab the <b>Giant Treat</b> when it appears to go GIANT · <kbd>T</kbd> to taunt · chain KOs for streaks</span></div>
       <div class="how"><span class="hi">⌨️</span><span><kbd>Tab</kbd> scores · <kbd>F</kbd> auto-fire · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute</span></div>
     </div>
   </div>
@@ -3615,6 +3617,10 @@ function buildPickups(spots) {
   for (const s of bones.slice(0, nShell)) pickups.push(makeShellPickup(s));
   const shellSpots = new Set(bones.slice(0, nShell));
   bones.slice(nShell, nShell + 2).forEach((s, i) => { pickups.push(makeGearPickup(s, i ? 'rope' : 'cone')); shellSpots.add(s); });   // Cone of Shame + Tug-of-War Rope
+  // the Giant Treat takes the bone spot nearest the middle of the main island
+  const home = islands.find(i => i.spawn) || islands[0];
+  const treatSpot = home && bones.slice(nShell + 2).sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
+  if (treatSpot) { pickups.push(makeTreatPickup(treatSpot)); shellSpots.add(treatSpot); }
   for (const s of spots) {
     if (shellSpots.has(s)) continue;
     if (s.kind === 'weapon') { pickups.push(makeGunPickup(s)); continue; }
@@ -3634,6 +3640,7 @@ function resetPickups() {
   resetHazards();
   for (const p of pickups) {
     p.active = true; p.mesh.visible = true; p.t = 0;
+    if (p.kind === 'giant') { p.active = false; p.mesh.visible = false; p.t = TREAT_FIRST; continue; }
     if (p.kind === 'ammo') rollShell(p);
     if (p.kind !== 'weapon') continue;
     const off = G.armsNow === 'loadout' || G.gmodeNow === 'race';   // Two-Gun & Weapon Race: no bonus guns
@@ -3760,7 +3767,7 @@ function spawnDog(d) {
   else if (d.isPlayer) { for (const id in d.inv) d.inv[id] = WEAPONS[id].ammo; setWeapon(d, d.weapon); }   // you keep your guns (refilled) after a fall
   else if (d.loadout) applyLoadout(d, d.loadout);                                                 // Two-Gun bots keep their pair
   else { d.inv = { shotgun: Infinity }; setWeapon(d, 'shotgun'); }                                // bots drop theirs
-  d.offMap = false; d.recovUsed = 0; d.shell = null; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0; d.coneT = 0; d.coneCharge = false; d.vacT = 0; d.vacCd = 0; d.hydCd = 0; d.banT = 0; d.abCd = 0; d.abT = 0; d.bubbleT = 0; d.stompArm = false; banArm(d);
+  d.offMap = false; d.recovUsed = 0; d.shell = null; d.cloakT = 0; d.cloakCd = 0; d.ambushT = 0; d.coneT = 0; d.coneCharge = false; d.vacT = 0; d.vacCd = 0; d.hydCd = 0; d.banT = 0; d.giantT = 0; d.abCd = 0; d.abT = 0; d.bubbleT = 0; d.stompArm = false; banArm(d);
   d.alive = true; d.pct = 0; d.stunT = 0; d.airShots = 0; d.shieldT = 2; d.onGround = true; d.airT = 0;
   d.lastHitBy = null; d.lastHitT = -99; d.tumble.x = d.tumble.z = d.tumble.vx = d.tumble.vz = 0;
   d.m.root.visible = true;
@@ -4193,6 +4200,7 @@ function applyHit(att, tg, a) {
   }
   if (tg.shieldT > 0) { Sound.shield(spatial(tg.pos)); burst(a.point, 4, '#8fe6ff', 3, 0.05, 0.3, 0); return; }
   if (sniffing(att) && !a.sniffed) { a.sniffed = true; a.dmg *= 1.2; }   // Bloodhound on the scent
+  if (att.giantT > 0 && !a.giant) { a.giant = true; a.kb *= GIANT_KB; a.dmg *= 1.2; }   // a giant dog hits like a truck
   if (tg.remote && att.coneCharge) { att.coneCharge = false; a.cone = 1; }
   if (tg.remote) { if (att.ambushT > 0) { a.dmg *= 1.3; a.kb *= 1.35; addNum(tmpB.set(a.point.x, a.point.y + 0.8, a.point.z), '👻 AMBUSH!', '#d6ecff', 22); } netRemoteHit(att, tg, a); return; }
   if (tg.stats.boneShield > 0 && tg.boneCd <= 0) {   // Bone Shield eats the whole hit
@@ -4214,7 +4222,7 @@ function applyHit(att, tg, a) {
   const launch = Math.max(launchOf(tg), a.minLaunch || 0);   // knockback uses build-up from BEFORE this hit
   tg.pct += dmg; att.dmgDealt += dmg;   // no health: every hit just makes you easier to launch
   addXP(att, dmg * 0.12);
-  const imp = a.kb * launch / tg.stats.weight;
+  const imp = a.kb * launch / (tg.stats.weight * (tg.giantT > 0 ? GIANT_WEIGHT : 1));   // and is very hard to move
   tg.vel.x += a.dir.x * imp; tg.vel.z += a.dir.z * imp;
   tg.vel.y += Math.max(0, a.dir.y * imp) + 1.2 * Math.min(1, launch) + imp * 0.28;
   if (tg.vel.y > 1) tg.onGround = false;
@@ -4304,7 +4312,7 @@ function addNum(p, text, color, size) {
 }
 function KO(victim, how) {
   if (!victim.alive) return;
-  victim.alive = false; victim.deaths++; victim.respawnT = 3; victim.cloakT = 0;
+  victim.alive = false; victim.deaths++; victim.respawnT = 3; victim.cloakT = 0; victim.giantT = 0;
   const recent = victim.lastHitBy && victim.lastHitBy !== victim && (G.net || G.time - victim.lastHitT < (victim.lastHitBy.isPlayer || victim.lastHitBy.human ? 12 : 7));   // your hits count for longer; online, whoever hit you last this life gets the KO
   const killer = (how === 'blast' || recent) ? victim.lastHitBy : null;
   if (G.net) { victim.lk = killer ? killer.nid : ''; victim.kh = how; if (killer && killer.nid) victim.kb[killer.nid] = (victim.kb[killer.nid] || 0) + 1; }
@@ -4319,9 +4327,10 @@ function KO(victim, how) {
     if (!G.net) killer.kos++;
     addXP(killer, 12);
     if (killer.stats.snack > 0 && killer.alive && !killer.remote) { killer.pct *= 1 - Math.min(0.8, killer.stats.snack); addNum(tmpB.set(killer.pos.x, killer.pos.y + 1.6, killer.pos.z), '🍖 LAUNCH ↓', '#7dff9a', 20); }
-    if (!killer.isPlayer && Math.random() < 0.55) killer.taunt = { text: pick(TAUNTS), t: 2.2 };
+    if (!killer.isPlayer && Math.random() < 0.55) { killer.taunt = { text: pick(TAUNTS), t: 2.2 }; killer.spinA = 0.6; }
     if (killer.isPlayer) { G.hitT = 0.3; G.hitKO = true; Sound.ko(); G.center = { text: 'KO!', sub: victim.name + (how === 'fall' ? ' went into the sunset' : ' got shotgunned'), t: 1.4 }; }
   }
+  koStreak(killer, victim);
   G.feed.unshift({ killer, victim, how, t: 6 });
   if (G.feed.length > 6) G.feed.pop();
   if (victim.isPlayer) {
@@ -4609,7 +4618,7 @@ function updateAI(d, dt, canShoot) {
   let goal = null, gd = Infinity;
   for (const p of pickups) {
     if (!p.active) continue;
-    const want = p.kind === 'ammo' ? ('shotgun' in d.inv && !d.shell ? 12 : 0) : p.kind === 'weapon' ? (!(p.weapon in d.inv) || d.inv[p.weapon] < WEAPONS[p.weapon].ammo * 0.5 ? 15 : 0) : p.kind === 'heart' ? (d.pct > 40 ? 14 : 0) : p.kind === 'gold' ? 9 : p.kind === 'cone' ? (d.coneCharge ? 0 : 10) : p.kind === 'rope' ? 8 : 5;
+    const want = p.kind === 'giant' ? 26 : p.kind === 'ammo' ? ('shotgun' in d.inv && !d.shell ? 12 : 0) : p.kind === 'weapon' ? (!(p.weapon in d.inv) || d.inv[p.weapon] < WEAPONS[p.weapon].ammo * 0.5 ? 15 : 0) : p.kind === 'heart' ? (d.pct > 40 ? 14 : 0) : p.kind === 'gold' ? 9 : p.kind === 'cone' ? (d.coneCharge ? 0 : 10) : p.kind === 'rope' ? 8 : 5;
     const dd = Math.hypot(p.x - d.pos.x, p.z - d.pos.z);
     if (dd < want && dd < gd && Math.abs(p.y - d.pos.y) < 3) { gd = dd; goal = p; }
   }
@@ -4688,6 +4697,84 @@ function setCloakLook(root, on, mat = CLOAK_MAT) {
   });
 }
 const cloaked = d => d.cloakT > 0 || (d.isPlayer && G.adm.invis);   // admin invisibility never wears off
+
+// ============================================================
+// KO streaks, multi-KOs, the Giant Treat and taunts
+// ============================================================
+function announce(text, sub, col) { G.ann = { text, sub, col: col || '#ff9a3c', t: 2.6 }; Sound.twinkle(); }
+function drawAnnounce(c, cx) {
+  const a = G.ann; if (!a || G.state !== 'playing') return;
+  c.textAlign = 'center'; c.globalAlpha = Math.min(1, a.t * 2);
+  const pop = 1 + Math.max(0, a.t - 2.3) * 1.4;
+  c.font = `${Math.round(34 * pop)}px ${FONT}`; otext(c, a.text, cx, 132, a.col, 7);
+  if (a.sub) { c.font = `15px ${FONT}`; otext(c, a.sub, cx, 158, '#fff', 4); }
+  c.globalAlpha = 1;
+}
+const MULTI_KO = { 2: 'DOUBLE KO!', 3: 'TRIPLE KO!', 4: 'QUADRA KO!' }, STREAK_KO = { 3: '🔥 ON A ROLL', 5: '🔥 UNSTOPPABLE', 8: '👑 LEGENDARY', 12: '🌋 GODLIKE' };
+function koStreak(killer, victim) {
+  const vs = victim.streak | 0; victim.streak = 0; victim.multiN = 0;
+  if (!killer || killer === victim) return;
+  killer.streak = (killer.streak | 0) + 1;
+  killer.multiN = G.time - (killer.multiT ?? -99) < 4 ? (killer.multiN | 0) + 1 : 1; killer.multiT = G.time;
+  if (vs >= 5 && !killer.remote) { addXP(killer, 20); addNum(tmpB.set(killer.pos.x, killer.pos.y + 2, killer.pos.z), '💰 BOUNTY +20 XP', '#ffd23f', 22); }
+  if (G.attract) return;
+  const who = killer.isPlayer ? 'YOU' : killer.name;
+  if (vs >= 3) return announce('💥 SHUTDOWN!', `${who} ended ${victim.isPlayer ? 'YOUR' : victim.name + "'s"} ${vs}-KO streak`, '#ff5a5a');
+  const m = killer.multiN >= 5 ? 'MEGA KO!!' : MULTI_KO[killer.multiN];
+  if (m) return announce('⚡ ' + m, who, '#ffe066');
+  if (STREAK_KO[killer.streak]) announce(STREAK_KO[killer.streak], `${who} · ${killer.streak} KOs without falling`, '#ff9a3c');
+}
+let FIRE_TEX = null;
+function streakFlame(d, m) {
+  const on = (d.streak | 0) >= 5;
+  if (!on && !m.fire) return;
+  if (!m.fire) {
+    m.fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: FIRE_TEX ||= emojiTex('🔥'), transparent: true, depthWrite: false }));
+    m.fire.scale.setScalar(0.8); m.fire.position.y = m.bodyY * 2 + 1.0; m.root.add(m.fire);
+  }
+  m.fire.visible = on && d !== P;
+  if (on) m.fire.scale.setScalar(0.75 + Math.sin(G.time * 10) * 0.08);
+}
+// the Giant Treat: one per map, shows up 25s in and every 45s after someone eats it
+const TREAT_FIRST = 25, TREAT_RESPAWN = 45, GIANT_DUR = 12, GIANT_SIZE = 1.6, GIANT_KB = 1.6, GIANT_WEIGHT = 2.2, GIANT_HIT = 1.45;
+function makeTreatPickup(s) {
+  const g = new THREE.Group();
+  mk(GEO.sph, toon('#b5562a'), 0.42, 0.33, 0.33, 0.14, 0, 0, g);
+  mk(GEO.sph, toon('#d8763e'), 0.3, 0.2, 0.2, 0.2, 0.13, 0.05, g, false);
+  const bone = mk(GEO.cyl, toon('#fff8e7'), 0.07, 0.5, 0.07, -0.36, 0, 0, g); bone.rotation.z = Math.PI / 2;
+  for (const dz of [-0.08, 0.08]) mk(GEO.sph, toon('#fff8e7'), 0.1, 0.1, 0.1, -0.62, 0, dz, g);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffb070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75 }));
+  glow.scale.setScalar(2.4); g.add(glow);
+  g.position.set(s.x, s.y + 0.6, s.z); g.visible = false; arenaRoot.add(g);
+  return { x: s.x, y: s.y, z: s.z, kind: 'giant', mesh: g, active: false, t: TREAT_FIRST, spin: 0, baseScale: 1.5 };
+}
+function makeGiant(d) {
+  d.giantT = GIANT_DUR; d.pct = Math.max(0, d.pct - 20);
+  Sound.boom(d.isPlayer ? { vol: 1 } : spatial(d.pos));
+  burst(tmpA.set(d.pos.x, d.pos.y + 1, d.pos.z), 20, '#ffe066', 6, 0.12, 0.6, 2);
+  if (d.isPlayer) { G.center = { text: '🍖 GIANT MODE!', sub: 'Huge knockback · super hard to launch · but easy to hit', t: 2 }; G.shake = Math.max(G.shake, 0.6); }
+  else if (!G.attract) announce('🍖 ' + d.name + ' WENT GIANT!', 'Huge knockback for ' + GIANT_DUR + 's — keep your distance', '#ffb070');
+}
+function giantEnd(d) {
+  d.giantT = 0;
+  burst(tmpA.set(d.pos.x, d.pos.y + 1, d.pos.z), 14, '#ffffff', 4, 0.1, 0.5, 2); Sound.poof(d.isPlayer ? { vol: 1 } : spatial(d.pos));
+  if (d.isPlayer) G.center = { text: 'Back to normal size', t: 1 };
+}
+// press T to taunt: a speech bubble and a twirl everyone can see
+const PTAUNTS = ['Bork bork!', 'Too slow!', 'Sit. Stay. Lose.', "Who's a good boy? ME!", 'Zoomies!!', 'Fetch THIS!', 'Go chase your tail!', 'Woof woof 😎', 'Bad dog!', 'Treat yourself!'];
+function doTaunt(d, idx) {
+  d.taunt = { text: PTAUNTS[idx] || PTAUNTS[0], t: 2.2 }; d.spinA = 0.6;
+  Sound.squeak(d.isPlayer ? { vol: 0.8 } : spatial(d.pos));
+}
+function playerTaunt() {
+  if (P.tauntCd > G.time) return;
+  const idx = Math.floor(Math.random() * PTAUNTS.length);
+  P.tauntCd = G.time + 1.5; P.tauntSeq = (P.tauntSeq | 0) + 1; P.tauntIdx = idx;
+  doTaunt(P, idx);
+  // a nearby bot might snap back
+  const near = dogs.filter(d => d.ai && d.alive && d.pos.distanceTo(P.pos) < 18);
+  if (near.length && Math.random() < 0.6) { const b = pick(near); setTimeout(() => { if (b.alive) { b.taunt = { text: pick(TAUNTS), t: 2 }; b.spinA = 0.6; } }, 700); }
+}
 
 // ============================================================
 // Ability dogs: press E to use your breed's power, then it recharges
@@ -4994,7 +5081,7 @@ const CONE_DUR = 8, CONE_HIT = 1.45, CONE_SPEED = 1.25, ROPE_DUR = 6, ROPE_RANGE
 const VAC_SIZE = 0.7, HYD_GUSH = 6, HYD_DRY = 14, HYD_H = 9, VAC_R = 7, VAC_SPEED = 3.2, VAC_HOLD = 0.9;
 const HAZ = { hyd: [], vac: null, ropes: [], ropeVis: [], hySeq: 0, hyEv: [], gear: {} };
 function coned(d) { return d.coneT > 0; }
-function hitRof(q) { return q.stats.hitR * (q.coneT > 0 ? CONE_HIT : 1); }
+function hitRof(q) { return q.stats.hitR * (q.coneT > 0 ? CONE_HIT : 1) * (q.giantT > 0 ? GIANT_HIT : 1); }
 // a little seeded random, so every computer in a party puts the hydrants in the same places
 function srng(str) {
   let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -5510,6 +5597,7 @@ function update(dt) {
     d.fireCd -= dt;
     if (d.cloakT > 0) { d.cloakT -= dt; if (d.cloakT <= 0) uncloak(d, 'time'); } else if (d.cloakCd > 0) d.cloakCd -= dt;
     if (d.ambushT > 0) d.ambushT -= dt;
+    if (d.giantT > 0) { d.giantT -= dt; if (d.giantT <= 0) giantEnd(d); }
     if (d.abCd > 0) d.abCd -= dt;
     if (d.abT > 0) d.abT -= dt;
     if (d.bubbleT > 0) { d.bubbleT -= dt; if (!(d.shieldT > 0)) { d.bubbleT = 0; if (d.isPlayer || spatial(d.pos).vol > 0.05) Sound.pop(); burst(tmpA.set(d.pos.x, d.pos.y + d.m.bodyY, d.pos.z), 10, '#bff4ff', 4, 0.08, 0.3, 0); } }
@@ -5545,7 +5633,7 @@ function update(dt) {
   pushDogs();
   // pickups
   for (const p of pickups) {
-    if (!p.active) { p.t -= dt; if (p.t <= 0) { p.active = true; p.mesh.visible = true; p.pop = 0; if (p.kind === 'weapon') rollGunPickup(p); else if (p.kind === 'ammo') rollShell(p); } continue; }
+    if (!p.active) { p.t -= dt; if (p.t <= 0) { p.active = true; p.mesh.visible = true; p.pop = 0; if (p.kind === 'weapon') rollGunPickup(p); else if (p.kind === 'ammo') rollShell(p); else if (p.kind === 'giant' && !G.attract) announce('🍖 A GIANT TREAT APPEARED!', 'Grab it to go GIANT for ' + GIANT_DUR + 's', '#ffb070'); } continue; }
     p.spin += dt * 2;
     p.pop = Math.min(1, (p.pop === undefined ? 1 : p.pop) + dt * 3);
     p.mesh.rotation.y = p.spin; p.mesh.position.y = p.y + (p.kind === 'weapon' ? 1.0 : 0.6) + Math.sin(p.spin * 1.5) * 0.12;
@@ -5560,7 +5648,8 @@ function update(dt) {
       const dx = d.pos.x - p.x, dy = d.pos.y + 0.5 - (p.y + 0.6), dz = d.pos.z - p.z;
       if (dx * dx + dy * dy + dz * dz < d.stats.pickup * d.stats.pickup) {
         p.active = false; p.mesh.visible = false;
-        p.t = p.kind === 'bone' ? 9 : p.kind === 'gold' ? 14 : p.kind === 'weapon' ? 12 : p.kind === 'ammo' ? 14 : 18;
+        p.t = p.kind === 'giant' ? TREAT_RESPAWN : p.kind === 'bone' ? 9 : p.kind === 'gold' ? 14 : p.kind === 'weapon' ? 12 : p.kind === 'ammo' ? 14 : 18;
+        if (p.kind === 'giant') { makeGiant(d); burst(tmpA.set(p.x, p.y + 0.6, p.z), 24, '#ffb070', 5, 0.1, 0.6, 3); break; }
         if (p.kind === 'cone') { giveCone(d); burst(tmpA.set(p.x, p.y + 0.6, p.z), 12, '#bfe0ff', 3, 0.07, 0.5, 3); break; }
         if (p.kind === 'rope') { if (!tryRope(d)) { p.active = true; p.mesh.visible = true; p.t = 0; continue; } burst(tmpA.set(p.x, p.y + 0.6, p.z), 12, '#ffc27a', 3, 0.07, 0.5, 3); break; }
         if (p.kind === 'ammo') { giveShell(d, p.shell); burst(tmpA.set(p.x, p.y + 0.6, p.z), 12, SHELLS[p.shell].color, 3, 0.07, 0.5, 3); break; }
@@ -5589,6 +5678,7 @@ function update(dt) {
   for (const di of G.dmgInd) di.t -= dt;
   G.dmgInd = G.dmgInd.filter(x => x.t > 0);
   if (G.center) { G.center.t -= dt; if (G.center.t <= 0) G.center = null; }
+  if (G.ann) { G.ann.t -= dt; if (G.ann.t <= 0) G.ann = null; }
   G.hitT = Math.max(0, G.hitT - dt); G.hurt = Math.max(0, G.hurt - dt * 1.2); G.shake = Math.max(0, G.shake - dt * 2.5);
   if (arena.clouds) arena.clouds.rotation.y += dt * 0.004;
   // attract mode: keep the AI brawl going forever
@@ -5606,7 +5696,8 @@ function syncDogVisuals(dt) {
     if (!d.alive) continue;
     const m = d.m;
     m.root.position.copy(d.pos);
-    m.root.rotation.y = d.yaw;
+    if (d.spinA > 0) d.spinA = Math.max(0, d.spinA - dt);
+    m.root.rotation.y = d.yaw + (d.spinA > 0 ? (1 - d.spinA / 0.6) * TAU : 0);   // taunt twirl
     m.tilt.rotation.set(d.tumble.x, 0, d.tumble.z);
     m.shield.visible = d.shieldT > 0 && !d.isPlayer;
     if (m.shield.visible) m.shield.material.opacity = 0.18 + Math.sin(G.time * 12) * 0.08;
@@ -5615,6 +5706,9 @@ function syncDogVisuals(dt) {
     m.root.visible = !(ck && d !== P && !ally(P, d) && !sniffing(P));   // fully invisible to rivals (you still see your own ghost in the mini view; teammates see a shimmer)
     animDog(m, d.t, Math.hypot(d.vel.x, d.vel.z), d.onGround, d.pitch, dt);
     if (d.vacT > 0) m.root.scale.multiplyScalar(0.25);   // squished in the Roomba's bin
+    m.giantK = (m.giantK || 1) + ((d.giantT > 0 ? GIANT_SIZE : 1) - (m.giantK || 1)) * Math.min(1, dt * 6);
+    if (Math.abs(m.giantK - 1) > 0.001) m.root.scale.multiplyScalar(m.giantK);
+    streakFlame(d, m);
     syncCone(d);
     if (m.wpn.spin) m.wpn.spin.rotation.z += dt * (d.spinT > 0 ? 28 : 2);
   }
@@ -6138,6 +6232,8 @@ function drawHUD() {
     if (G.center.sub) { c.font = `18px ${FONT}`; otext(c, G.center.sub, cx, cy - 66, '#fff', 5); }
     c.globalAlpha = 1;
   }
+  drawAnnounce(c, cx);
+  if (P.alive && P.taunt) { c.textAlign = 'center'; c.font = `16px ${FONT}`; otext(c, '💬 ' + P.taunt.text, cx, vh - 150, '#fff', 4); }
   // off the map: recovery shot pips under the crosshair
   if (P.alive && P.offMap) {
     const left = Math.max(0, P.recovMax - P.recovUsed), n = P.recovMax, pr = 9, gap = 26, x0 = cx - (n - 1) * gap / 2, y0 = cy + 62;
@@ -6493,6 +6589,7 @@ window.addEventListener('keydown', e => {
       else if (P && P.alive && /^(Digit|Numpad)[1-9]$/.test(e.code)) switchWeapon(P, hudSlots(P)[+e.code.slice(-1) - 1]);
       else if (P && P.alive && e.code === 'KeyQ') switchWeapon(P, P.prevWeapon);
       else if (P && P.alive && e.code === 'KeyB' && 'banhammer' in P.inv) switchWeapon(P, P.weapon === 'banhammer' ? (P.prevWeapon !== 'banhammer' ? P.prevWeapon : hudSlots(P)[0]) : 'banhammer');
+      else if (P && P.alive && e.code === 'KeyT' && G.state === 'playing') playerTaunt();
       else if (P && P.alive && e.code === 'KeyE' && G.state === 'playing') { if (P.b.ab) tryAbility(P); else tryCloak(P); }
       break;
     case 'paused': if (e.code === 'KeyP') resumeGame(); break;
@@ -6992,7 +7089,7 @@ function netEntities() {
   const out = [];
   for (const d of dogs) {
     if (d.remote || !d.nid) continue;
-    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, sh: d.shell ? SHELL_IDS.indexOf(d.shell.id) + 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0), fx: (d.coneT > 0 ? 1 : 0) | (d.vacT > 0 ? 2 : 0), tt: netRopeOf(d), ab: d.abSeq | 0,
+    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, sh: d.shell ? SHELL_IDS.indexOf(d.shell.id) + 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0), fx: (d.coneT > 0 ? 1 : 0) | (d.vacT > 0 ? 2 : 0) | (d.giantT > 0 ? 4 : 0), tt: netRopeOf(d), ab: d.abSeq | 0, tq: d.tauntSeq ? [d.tauntSeq, d.tauntIdx | 0] : 0,
       s: [r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r1(d.vel.x), r1(d.vel.y), r1(d.vel.z), r2(d.yaw), r2(d.pitch), Math.round(d.pct), d.alive ? 1 : 0,
         Math.max(0, SLOTS.indexOf(d.weapon)), d.shieldT > 0 ? 1 : 0, d.level, d.deaths, d.fs || 0, r2(d.tumble.x), r2(d.tumble.z), d.onGround ? 1 : 0] });
   }
@@ -7208,7 +7305,9 @@ function netApply(d, rec, now) {
   const kb = {}; if (rec.k && typeof rec.k === 'object') { let c = 0; for (const k in rec.k) { if (++c > 40) break; kb[k] = clamp(rec.k[k] | 0, 0, 999); } } d.kb = kb;
   d.tier = clamp(rec.r | 0, 0, RACE.length); d.hillPts = clamp(+rec.hp || 0, 0, 999);
   d.netShell = SHELL_IDS[(rec.sh | 0) - 1] || null;
-  d.coneT = rec.fx & 1 ? 1 : 0; d.vacT = rec.fx & 2 ? 1 : 0;
+  d.coneT = rec.fx & 1 ? 1 : 0; d.vacT = rec.fx & 2 ? 1 : 0; d.giantT = rec.fx & 4 ? 1 : 0;
+  if (Array.isArray(rec.tq)) { const q = rec.tq[0] | 0; if (d.tauntSeq !== undefined && q !== d.tauntSeq && d.alive) doTaunt(d, clamp(rec.tq[1] | 0, 0, PTAUNTS.length - 1)); d.tauntSeq = q; }
+  else if (d.tauntSeq === undefined) d.tauntSeq = 0;
   const tt = Array.isArray(rec.tt) && typeof rec.tt[0] === 'string' ? [rec.tt[0], clamp(+rec.tt[1] || 5, 2, 8)] : null;
   if (tt && (!d.netRope || d.netRope[0] !== tt[0]) && Net.dogs.get(tt[0]) === P && P) G.center = { text: '🪢 ROPED!', sub: d.name + ' tied you up for ' + ROPE_DUR + 's', t: 2 };
   d.netRope = tt;
@@ -7249,6 +7348,7 @@ function netRemoteKO(d, rec) {
     addXP(killer, 12);
     if (killer.isPlayer) { G.hitT = 0.3; G.hitKO = true; Sound.ko(); G.center = { text: 'KO!', sub: d.name + (how === 'fall' ? ' went into the sunset' : ' got shotgunned'), t: 1.4 }; }
   }
+  koStreak(killer, d);
   G.feed.unshift({ killer, victim: d, how, t: 6 });
   if (G.feed.length > 6) G.feed.pop();
 }
@@ -7561,7 +7661,7 @@ function stepGame(dt) {
 requestAnimationFrame(frame);
 
 // small hook for automated testing / tinkering from the console
-window.__DS = { banSwing, banCollider, banVac, canBan, colKey, get banDebris() { return banDebris; }, arena, tryAbility, ABILITIES, stompWave, HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
+window.__DS = { koStreak, makeGiant, playerTaunt, PTAUNTS, get ann() { return G.ann; }, banSwing, banCollider, banVac, canBan, colKey, get banDebris() { return banDebris; }, arena, tryAbility, ABILITIES, stompWave, HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
 </script>
 </body>
 </html>
