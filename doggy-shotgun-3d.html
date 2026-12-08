@@ -175,6 +175,21 @@ kbd{display:inline-block;background:#fffaf0;color:var(--ink);border:2px solid va
 .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5de05d,#b8f06a);transition:width .25s}
 .bar i.up{background:linear-gradient(90deg,#ffb020,#ffe066)}
 .hero .big-btn{width:100%;font-size:34px;padding:14px 10px}
+.badge-btn{display:block;margin:8px auto 0;font:inherit;font-weight:900;font-size:14px;padding:6px 16px;color:var(--ink);background:#ffe9a8;border:3px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);cursor:pointer}
+.badge-btn:hover{transform:translateY(-1px)}
+#badgeScreen{z-index:45}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:12px 0;max-height:58vh;overflow:auto;padding:2px}
+.bdg{display:flex;gap:9px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:6px 9px;text-align:left}
+.bdg .bi{font-size:28px;line-height:1}
+.bdg .bn{font-weight:900;font-size:13px}
+.bdg .bd{font-size:11px;opacity:.75}
+.bdg.locked{opacity:.42;filter:grayscale(1)}
+#achToast{position:fixed;left:16px;top:230px;z-index:30;pointer-events:none;display:flex;gap:10px;align-items:center;background:#fff8e2;border:3px solid #2a1a10;border-radius:14px;box-shadow:0 4px 0 #2a1a10;padding:8px 14px 8px 10px;transform:translateX(-130%);transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+#achToast.on{transform:none}
+#achToast .ai{font-size:32px;line-height:1}
+#achToast .at{font-weight:900;font-size:11px;letter-spacing:1px;color:#b86a00}
+#achToast .an{font-weight:900;font-size:16px;color:#2a1a10}
+#achToast .ad{font-size:11px;color:#5a4030}
 .best{margin-top:10px;text-align:center;font-weight:900;font-size:14px;color:#8a3d10}
 .dog-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 @media (max-width:520px){.dog-grid{grid-template-columns:repeat(3,1fr)}}
@@ -309,6 +324,7 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
           <button id="pupBtn" class="pup-btn" title="Tiny chubby puppies, chew-toy guns, super easy rivals">🐶 PUPPY MODE: OFF<small>tiny pups · chew-toy guns · easy mode</small></button>
           <button id="partyBtn" class="party-btn">🎉 PARTY MODE<small>play online with friends · 1v1 · teams · co-op</small></button>
           <div class="best" id="bestLine"></div>
+          <button id="badgeBtn" class="badge-btn">🏅 BADGES <span id="badgeCount"></span></button>
         </div>
       </div>
       <div>
@@ -324,6 +340,7 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
           <div class="set-row">
             <div class="set">🐕 Rivals <div class="seg" data-opt="bots"><button data-v="3">3</button><button data-v="5">5</button><button data-v="7">7</button></div></div>
             <div class="set">🧠 AI <div class="seg" data-opt="diff"><button data-v="chill">Chill</button><button data-v="normal">Good Boy</button><button data-v="feral">Feral</button></div></div>
+            <div class="set" title="On: every ~45s something wild happens to everyone. Non-stop: a new chaos event starts every time one ends">🌪️ Chaos <div class="seg" data-opt="chaos"><button data-v="1">On</button><button data-v="2" title="Chaos mode: a new event the moment the last one ends">Non-stop</button><button data-v="0">Off</button></div></div>
             <div class="set">⏱ Match <div class="seg" data-opt="len"><button data-v="120">2m</button><button data-v="180">3m</button><button data-v="300">5m</button></div></div>
             <div class="set">🎯 Mode <div class="seg" data-opt="arms"><button data-v="classic" title="Start with the shotgun, grab bonus weapons from glowing pads">Classic</button><button data-v="loadout" title="Pick any 2 weapons and play with only those">Two-Gun</button></div></div>
             <div class="set hidden" id="loadoutRow">🔫 Your 2 <span class="lshow" id="loadoutShow"></span><button class="tbtn" id="loadoutBtn" style="background:#fff">Change</button></div>
@@ -342,6 +359,7 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
       <div class="how"><span class="hi">⭐</span><span>Level up, pick upgrades with <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd></span></div>
       <div class="how"><span class="hi">👻</span><span><b>Weimaraner</b>: <kbd>E</kbd> to turn invisible for 9s (win 5 matches to unlock) — your next hit is an <b>ambush</b></span></div>
       <div class="how"><span class="hi">⚡</span><span><b>Ability dogs</b> (Jack Russell, Great Dane, Chow Chow, Saint Bernard, Bichon, Bloodhound): <kbd>E</kbd> for their power</span></div>
+      <div class="how"><span class="hi">🌪️</span><span><b>Chaos events</b> hit mid-match: low gravity, mega knockback, zoomies, big heads, supply drops · <b>Golden Bone</b> mode: hold the bone to score</span></div>
       <div class="how"><span class="hi">🍖</span><span>Grab the <b>Giant Treat</b> when it appears to go GIANT · <kbd>T</kbd> to taunt · chain KOs for streaks</span></div>
       <div class="how"><span class="hi">⌨️</span><span><kbd>Tab</kbd> scores · <kbd>F</kbd> auto-fire · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute</span></div>
     </div>
@@ -418,6 +436,15 @@ kbd,.hero-perk,.badge-num,.opt,.stats,.set-row,.breed-card .bn,.tagline{font-fam
     <div class="btn-row"><button id="lDone" class="big-btn" style="width:auto">DONE ✓</button></div>
   </div>
 </div>
+<div id="badgeScreen" class="overlay hidden">
+  <div class="panel lpanel">
+    <h2>🏅 Badges</h2>
+    <div class="phow" id="badgeSum" style="margin-top:6px"></div>
+    <div class="bgrid" id="bgrid"></div>
+    <div class="btn-row"><button id="badgeDone" class="big-btn" style="width:auto">CLOSE ✓</button></div>
+  </div>
+</div>
+<div id="achToast"><span class="ai"></span><div><div class="at">BADGE UNLOCKED</div><div class="an"></div><div class="ad"></div></div></div>
 <div id="pauseScreen" class="overlay hidden">
   <div class="panel">
     <div class="h2">PAUSED</div>
@@ -869,7 +896,8 @@ const G = {
   feed: [], center: null, choices: null, best: store.get('best', 0) | 0, wins: store.get('wins', 0) | 0, winCounted: false, lockGrace: 0, allowUnlocked: false, lockNeverWorked: true,
   showBoard: false, nextId: 1, fallHintT: 0, dmgInd: [], nums: [], winner: null, menuT: 0,
   arms: store.get('arms', 'classic') === 'loadout' ? 'loadout' : 'classic', loadout: validLoadout(store.get('loadout', null)), armsNow: 'classic', adsK: 0, adsZoom: 1,
-  gmode: ['ko', 'race', 'hill'].includes(store.get('gmode', 'ko')) ? store.get('gmode', 'ko') : 'ko', gmodeNow: 'ko', hillGoal: 60
+  gmode: ['ko', 'race', 'hill', 'bone'].includes(store.get('gmode', 'ko')) ? store.get('gmode', 'ko') : 'ko', gmodeNow: 'ko', hillGoal: 60,
+  chaos: [0, 1, 2].includes(store.get('chaos', 1)) ? store.get('chaos', 1) : 1, gravBase: 1
 };
 let dogs = [];
 let P = null;
@@ -3238,10 +3266,10 @@ function loadMap(id) {
   if (arena.map === M && !arena.dirty) return;
   arena.dirty = false; banDebris.length = 0;
   clearRockets && rockets.length && clearRockets();
-  scene.remove(arenaRoot); disposeTree(arenaRoot); hill.on = false;
+  scene.remove(arenaRoot); disposeTree(arenaRoot); hill.on = false; gbone.on = false; gbone.holder = null;
   arenaRoot = new THREE.Group(); scene.add(arenaRoot);
   colliders.length = 0; islands.length = 0; pads.length = 0; pickups.length = 0;
-  G.gravK = M.grav || 1; arena.ice = []; arena.tick = null;
+  G.gravK = G.gravBase = M.grav || 1; arena.ice = []; arena.tick = null;
   applyTheme(THEMES[M.theme] || THEMES.meadow);
   const spots = M.build();
   decorateIslands();
@@ -4220,9 +4248,10 @@ function applyHit(att, tg, a) {
   if (a.cone || (!a.net && att.coneCharge)) { if (!a.net) att.coneCharge = false; putCone(att, tg); }
   const dmg = a.dmg;
   const launch = Math.max(launchOf(tg), a.minLaunch || 0);   // knockback uses build-up from BEFORE this hit
-  tg.pct += dmg; att.dmgDealt += dmg;   // no health: every hit just makes you easier to launch
+  tg.pct += dmg; att.dmgDealt += dmg;
+  if (gbone.on && gbone.holder === tg) { tg.boneDmg = (tg.boneDmg || 0) + dmg; if (tg.boneDmg >= BONE_DROP) boneLetGo(tg, a.dir.x * 9, a.dir.z * 9); }   // hit hard enough: you drop the bone   // no health: every hit just makes you easier to launch
   addXP(att, dmg * 0.12);
-  const imp = a.kb * launch / (tg.stats.weight * (tg.giantT > 0 ? GIANT_WEIGHT : 1));   // and is very hard to move
+  const imp = a.kb * launch * (chaosOn('kb') ? CHAOS_KB : 1) / (tg.stats.weight * (tg.giantT > 0 ? GIANT_WEIGHT : 1));   // and is very hard to move
   tg.vel.x += a.dir.x * imp; tg.vel.z += a.dir.z * imp;
   tg.vel.y += Math.max(0, a.dir.y * imp) + 1.2 * Math.min(1, launch) + imp * 0.28;
   if (tg.vel.y > 1) tg.onGround = false;
@@ -4312,7 +4341,8 @@ function addNum(p, text, color, size) {
 }
 function KO(victim, how) {
   if (!victim.alive) return;
-  victim.alive = false; victim.deaths++; victim.respawnT = 3; victim.cloakT = 0; victim.giantT = 0;
+  victim.alive = false; victim.deaths++; victim.respawnT = 3; victim.cloakT = 0; victim.wasGiant = victim.giantT > 0; victim.giantT = 0;
+  if (gbone.on && gbone.holder === victim && !victim.remote) boneLetGo(victim, 0, 0);
   const recent = victim.lastHitBy && victim.lastHitBy !== victim && (G.net || G.time - victim.lastHitT < (victim.lastHitBy.isPlayer || victim.lastHitBy.human ? 12 : 7));   // your hits count for longer; online, whoever hit you last this life gets the KO
   const killer = (how === 'blast' || recent) ? victim.lastHitBy : null;
   if (G.net) { victim.lk = killer ? killer.nid : ''; victim.kh = how; if (killer && killer.nid) victim.kb[killer.nid] = (victim.kb[killer.nid] || 0) + 1; }
@@ -4420,7 +4450,7 @@ function onIce(d) {
   return false;
 }
 function stepDog(d, dt) {
-  const s = d.stats, sp = s.speed * (d.slowT > 0 ? 0.65 : 1) * (d.coneT > 0 ? CONE_SPEED : 1) * (d.isPlayer && G.adm.speed ? 2 : 1) * (d.isPlayer ? 1 - G.adsK * 0.4 : 1);   // Brain Freeze slows you; so does aiming
+  const s = d.stats, sp = s.speed * (d.slowT > 0 ? 0.65 : 1) * (d.coneT > 0 ? CONE_SPEED : 1) * (d.isPlayer && G.adm.speed ? 2 : 1) * (chaosOn('zoom') ? 1.5 : 1) * (gbone.on && gbone.holder === d ? 0.85 : 1) * (d.isPlayer ? 1 - G.adsK * 0.4 : 1);   // Brain Freeze slows you; so does aiming
   const wx = d.wish.x, wz = d.wish.z;
   if (d.onGround) {
     const vh = Math.hypot(d.vel.x, d.vel.z);
@@ -4538,6 +4568,7 @@ function updateAI(d, dt, canShoot) {
       sc -= Math.min(o.pct, 150) / 150 * 7;
       if (o.shieldT > 0) sc += 15;
       if (o.isPlayer) sc += 9;   // bots squabble among themselves more than they gang up on you
+      if (gbone.on && gbone.holder === o) sc -= 16;   // everyone hunts the bone carrier
       sc += rand(0, 7);
       if (sc < bs) { bs = sc; best = o; }
     }
@@ -4608,6 +4639,11 @@ function updateAI(d, dt, canShoot) {
       wish.x = wish.x * 0.45 + dx / dd * w; wish.z = wish.z * 0.45 + dz / dd * w;
     }
   }
+  // Golden Bone: go get it when it's loose
+  if (gbone.on && gbone.holder !== d && !G.attract && !ally(d, gbone.holder)) {   // ...or chase whoever has it
+    const gp = gbone.holder ? gbone.holder.pos : gbone.pos, dx = gp.x - d.pos.x, dz = gp.z - d.pos.z, dd = Math.hypot(dx, dz) || 1;
+    if (Math.abs(gp.y - d.pos.y) < 5 && dd > (gbone.holder ? 5 : 0.3)) { const w = (ai.boneW ??= rand(1, 2.2)) * (gbone.holder ? 0.8 : 1); wish.x = wish.x * 0.35 + dx / dd * w; wish.z = wish.z * 0.35 + dz / dd * w; }
+  }
   // keep clear of the Roomba
   if (HAZ.vac && !(d.vacT > 0)) {
     const v = HAZ.vac, dx = d.pos.x - v.x, dz = d.pos.z - v.z, dd = Math.hypot(dx, dz) || 1;
@@ -4661,6 +4697,8 @@ function recordWin(won) {
   G.winCounted = true;
   const was = cloakUnlocked();
   G.wins = (G.wins | 0) + 1; store.set('wins', G.wins);
+  award('win'); if (G.wins >= 10) award('win10');
+  if (G.gmodeNow === 'bone') award('bone'); else if (G.gmodeNow === 'hill') award('king'); else if (G.gmodeNow === 'race') award('race');
   G.winNote = !was && cloakUnlocked() ? '👻 INVISIBILITY CLOAK UNLOCKED for the Weimaraner!' : '';
   return G.winNote;
 }
@@ -4706,8 +4744,9 @@ function drawAnnounce(c, cx) {
   const a = G.ann; if (!a || G.state !== 'playing') return;
   c.textAlign = 'center'; c.globalAlpha = Math.min(1, a.t * 2);
   const pop = 1 + Math.max(0, a.t - 2.3) * 1.4;
-  c.font = `${Math.round(34 * pop)}px ${FONT}`; otext(c, a.text, cx, 132, a.col, 7);
-  if (a.sub) { c.font = `15px ${FONT}`; otext(c, a.sub, cx, 158, '#fff', 4); }
+  const ay = ptsMode() ? 205 : 132;   // under the hill / bone status in point modes
+  c.font = `${Math.round(34 * pop)}px ${FONT}`; otext(c, a.text, cx, ay, a.col, 7);
+  if (a.sub) { c.font = `15px ${FONT}`; otext(c, a.sub, cx, ay + 26, '#fff', 4); }
   c.globalAlpha = 1;
 }
 const MULTI_KO = { 2: 'DOUBLE KO!', 3: 'TRIPLE KO!', 4: 'QUADRA KO!' }, STREAK_KO = { 3: '🔥 ON A ROLL', 5: '🔥 UNSTOPPABLE', 8: '👑 LEGENDARY', 12: '🌋 GODLIKE' };
@@ -4718,6 +4757,7 @@ function koStreak(killer, victim) {
   killer.multiN = G.time - (killer.multiT ?? -99) < 4 ? (killer.multiN | 0) + 1 : 1; killer.multiT = G.time;
   if (vs >= 5 && !killer.remote) { addXP(killer, 20); addNum(tmpB.set(killer.pos.x, killer.pos.y + 2, killer.pos.z), '💰 BOUNTY +20 XP', '#ffd23f', 22); }
   if (G.attract) return;
+  if (killer === P) achKO(killer, victim, vs);
   const who = killer.isPlayer ? 'YOU' : killer.name;
   if (vs >= 3) return announce('💥 SHUTDOWN!', `${who} ended ${victim.isPlayer ? 'YOUR' : victim.name + "'s"} ${vs}-KO streak`, '#ff5a5a');
   const m = killer.multiN >= 5 ? 'MEGA KO!!' : MULTI_KO[killer.multiN];
@@ -4752,6 +4792,7 @@ function makeGiant(d) {
   d.giantT = GIANT_DUR; d.pct = Math.max(0, d.pct - 20);
   Sound.boom(d.isPlayer ? { vol: 1 } : spatial(d.pos));
   burst(tmpA.set(d.pos.x, d.pos.y + 1, d.pos.z), 20, '#ffe066', 6, 0.12, 0.6, 2);
+  if (d === P) award('giant');
   if (d.isPlayer) { G.center = { text: '🍖 GIANT MODE!', sub: 'Huge knockback · super hard to launch · but easy to hit', t: 2 }; G.shake = Math.max(G.shake, 0.6); }
   else if (!G.attract) announce('🍖 ' + d.name + ' WENT GIANT!', 'Huge knockback for ' + GIANT_DUR + 's — keep your distance', '#ffb070');
 }
@@ -4771,9 +4812,276 @@ function playerTaunt() {
   const idx = Math.floor(Math.random() * PTAUNTS.length);
   P.tauntCd = G.time + 1.5; P.tauntSeq = (P.tauntSeq | 0) + 1; P.tauntIdx = idx;
   doTaunt(P, idx);
+  if (achStat('taunt') >= 25) award('taunt');
   // a nearby bot might snap back
   const near = dogs.filter(d => d.ai && d.alive && d.pos.distanceTo(P.pos) < 18);
   if (near.length && Math.random() < 0.6) { const b = pick(near); setTimeout(() => { if (b.alive) { b.taunt = { text: pick(TAUNTS), t: 2 }; b.spinA = 0.6; } }, 700); }
+}
+
+
+// ============================================================
+// Chaos events: every ~45s something wild happens to everyone for 15s
+// ============================================================
+const CHAOS = {
+  lowg:   { name: '🌙 LOW GRAVITY', sub: 'Everything floats', col: '#b9c8ff' },
+  kb:     { name: '💥 MEGA KNOCKBACK', sub: 'Every hit launches way harder', col: '#ff7a4a' },
+  zoom:   { name: '⚡ ZOOMIES', sub: 'Everyone runs 50% faster', col: '#ffe066' },
+  heads:  { name: '🎈 BIG HEAD MODE', sub: 'Huge heads for everyone', col: '#ff9ad5' },
+  supply: { name: '🎁 SUPPLY DROP', sub: 'Every pickup is back: grab them!', col: '#7dff9a', dur: 2.5 },
+};
+const CHAOS_IDS = Object.keys(CHAOS), CHAOS_DUR = 15, CHAOS_FIRST = 35, CHAOS_KB = 1.7;
+const chaos = { id: null, t: 0, next: CHAOS_FIRST, seq: 0, last: null, netSeq: undefined };
+const chaosOn = id => chaos.id === id && chaos.t > 0;
+const chaosNonStop = () => G.chaos === 2;
+function resetChaos() { chaosEnd(); chaos.next = chaosNonStop() ? 3 : CHAOS_FIRST + rand(0, 10); chaos.seq = 0; chaos.last = null; chaos.netSeq = undefined; }
+function chaosStart(id, t) {
+  chaosEnd();
+  const C = CHAOS[id]; if (!C) return;
+  chaos.id = id; chaos.t = t ?? (C.dur || CHAOS_DUR); chaos.last = id;
+  if (id === 'lowg') G.gravK = (G.gravBase || 1) * 0.42;
+  if (id === 'supply') for (const p of pickups) {
+    if (p.active || p.kind === 'giant' || p.t === Infinity) continue;
+    p.active = true; p.mesh.visible = true; p.t = 0;
+    if (p.kind === 'ammo') rollShell(p); else if (p.kind === 'weapon') rollGunPickup(p);
+  }
+  if (!G.attract && P) { announce(C.name, (chaos.nonstop ? 'NON-STOP CHAOS · ' : 'CHAOS EVENT · ') + C.sub, C.col); G.shake = Math.max(G.shake, 0.3); }
+}
+function chaosEnd() {
+  if (chaos.id === 'lowg') G.gravK = G.gravBase || 1;
+  chaos.id = null; chaos.t = 0;
+}
+function updateChaos(dt) {
+  if (chaos.t > 0) { chaos.t -= dt; if (chaos.t <= 0) { chaosEnd(); if (chaosNonStop()) chaos.next = Math.min(chaos.next, 0.8); } }   // chaos mode: straight into the next one
+  if (G.attract || G.state !== 'playing' || !G.chaos || (G.net && !Net.isHost) || chaos.t > 0) return;
+  chaos.next -= dt;
+  if (chaos.next > 0) return;
+  chaos.next = rand(38, 55); chaos.seq++; chaos.nonstop = chaosNonStop();
+  const pool = CHAOS_IDS.filter(i => i !== chaos.last && !(i === 'lowg' && (G.gravBase || 1) < 1));
+  chaosStart(pick(pool));
+}
+// online: everyone runs the event the host's match record names
+function netChaosFollow(cx) {
+  if (!Array.isArray(cx) || cx.length < 3) return;
+  const seq = cx[0] | 0, id = CHAOS[cx[1]] ? cx[1] : null, t = clamp(+cx[2] || 0, 0, 20);
+  if (seq === chaos.netSeq) return;
+  chaos.netSeq = seq; chaos.nonstop = !!cx[3];
+  if (id && t > 0.3) chaosStart(id, t); else chaosEnd();
+}
+function drawChaosHUD(c) {
+  if (!chaos.id || chaos.t <= 0 || !P) return;
+  const C = CHAOS[chaos.id], cx = Math.min(vw / 2, vw - 222 - 103), y = ptsMode() ? 154 : 94;
+  const txt = C.name + '  ' + Math.ceil(chaos.t) + 's';
+  c.font = `13px ${FONT}`; const w = c.measureText(txt).width + 26;
+  c.fillStyle = 'rgba(25,18,10,0.6)'; rr(c, cx - w / 2, y - 11, w, 22, 11); c.fill();
+  c.textAlign = 'center'; otext(c, txt, cx, y + 1, C.col, 3);
+}
+
+// ============================================================
+// Golden Bone: grab it, keep it, score while you hold it. Take enough hits and you drop it
+// ============================================================
+const BONE_DROP = 30, BONE_REGRAB = 1.2;
+const gbone = { on: false, holder: null, pos: new THREE.Vector3(), vel: new THREE.Vector3(), tgt: new THREE.Vector3(), home: { x: 0, y: 0, z: 0 }, seq: 0, grp: null, bone: null, beam: null, netSeq: undefined };
+function setupBone() {
+  const sp = hillSpots()[0] || { x: 0, y: 0, z: 0 };
+  Object.assign(gbone, { on: true, holder: null, seq: 0, netSeq: undefined, home: { x: sp.x, y: sp.y, z: sp.z } });
+  G.hillGoal = Math.round(G.len / 6);   // 2m: 20, 3m: 30, 5m: 50
+  const grp = new THREE.Group(); gbone.grp = grp; arenaRoot.add(grp);
+  const b = boneMesh('#ffd23f'); b.scale.setScalar(1.8); grp.add(b); gbone.bone = b;
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0xffd23f, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
+  glow.scale.setScalar(2.6); grp.add(glow);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 14, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  beam.position.y = 7; grp.add(beam); gbone.beam = beam;
+  boneHome(true);
+}
+function boneHome(first) {
+  const g = gbone, h = g.home;
+  g.holder = null; g.pos.set(h.x, h.y + 0.9, h.z); g.tgt.copy(g.pos); g.vel.set(0, 0, 0); g.seq++;
+  if (!first && P && !G.attract) G.center = { text: '🦴 THE BONE IS BACK', sub: 'It went over the edge: back to the middle', t: 1.4 };
+}
+function boneMsg(prev, nw) {
+  if (G.attract || !P) return;
+  if (nw === P) { G.center = { text: '🦴 YOU HAVE THE BONE!', sub: 'Score while you hold it · take too many hits and you drop it', t: 1.8 }; Sound.pickupGun(); }
+  else if (prev === P) { G.center = { text: '🦴 DROPPED THE BONE!', sub: 'Get it back!', t: 1.3 }; Sound.poof({ vol: 1 }); }
+  else if (nw) Sound.pop();
+}
+function boneGrab(d) {
+  const prev = gbone.holder;
+  gbone.holder = d; gbone.seq++; d.boneDmg = 0; d.gbDropAck = d.gbDropRec | 0;
+  burst(tmpA.set(d.pos.x, d.pos.y + 1.2, d.pos.z), 14, '#ffd23f', 4, 0.09, 0.5, 2);
+  boneMsg(prev, d);
+}
+function boneDrop(vx, vz) {   // host / solo: the bone comes loose where the carrier is
+  const h = gbone.holder; if (!h) return;
+  h.gbNoGrab = G.time + BONE_REGRAB; h.boneDmg = 0;
+  gbone.holder = null; gbone.seq++;
+  gbone.pos.set(h.pos.x, h.pos.y + 1.2, h.pos.z); gbone.vel.set(vx * 0.6, 7, vz * 0.6);
+  burst(tmpA.copy(gbone.pos), 12, '#ffd23f', 4, 0.09, 0.5, 2);
+  boneMsg(h, null);
+}
+function boneLetGo(d, vx, vz) {   // one of OUR dogs lost it; online guests tell the host
+  if (G.net && !Net.isHost) {
+    if (gbone.holder !== d) return;
+    d.gbDrop = (d.gbDrop | 0) + 1; d.gbDropV = [r1(vx), r1(vz)]; d.gbDropT = G.time; d.boneDmg = 0;
+    gbone.holder = null; gbone.pos.set(d.pos.x, d.pos.y + 1.2, d.pos.z); gbone.tgt.copy(gbone.pos);
+    boneMsg(d, null); netSend(true);
+    return;
+  }
+  if (gbone.holder === d) boneDrop(vx, vz);
+}
+function updateBone(dt) {
+  const g = gbone, auth = !G.net || Net.isHost;
+  let h = g.holder;
+  if (h && !dogs.includes(h)) h = g.holder = null;
+  if (auth && h) {
+    if (!h.alive) { boneDrop(0, 0); h = null; }
+    else if (h.remote && (h.gbDropRec | 0) !== (h.gbDropAck | 0)) { h.gbDropAck = h.gbDropRec | 0; const v = h.gbDropV || [0, 0]; boneDrop(v[0], v[1]); h = null; }
+  }
+  if (h) {
+    g.pos.set(h.pos.x, h.pos.y + (h.m.bodyY * 2 + 1.2) * (h.giantT > 0 ? GIANT_SIZE : 1), h.pos.z);
+    if (!h.remote && G.state === 'playing') {
+      h.hillPts = (h.hillPts || 0) + dt;
+      if (h.hillPts >= G.hillGoal) { h.hillPts = G.hillGoal; if (!G.net) { endMatch(h); return; } }
+    }
+  } else if (auth) {
+    g.vel.y -= GRAV * (G.gravK || 1) * dt;
+    g.pos.addScaledVector(g.vel, dt);
+    const gy = groundHeightAt(g.pos.x, g.pos.z, g.pos.y + 0.6);
+    if (gy > -Infinity && g.pos.y < gy + 0.9 && g.vel.y <= 0) { g.pos.y = gy + 0.9; g.vel.y = 0; const f = Math.exp(-5 * dt); g.vel.x *= f; g.vel.z *= f; }
+    if (g.pos.y < KILL_Y + 6) boneHome(false);
+    else if (G.state === 'playing') {
+      for (const d of dogs) {
+        if (!d.alive || d.vacT > 0 || d.banT > 0 || G.time < (d.gbNoGrab || 0)) continue;
+        if (Math.hypot(d.pos.x - g.pos.x, d.pos.z - g.pos.z) < 1.5 && Math.abs(d.pos.y + 0.6 - g.pos.y) < 2) { boneGrab(d); break; }
+      }
+    }
+  } else g.pos.lerp(g.tgt, Math.min(1, dt * 10));
+  const free = !g.holder;
+  g.grp.position.copy(g.pos);
+  if (free) g.grp.position.y += Math.sin(G.time * 3) * 0.15;
+  g.bone.rotation.y += dt * 2.4; g.bone.rotation.z = Math.sin(G.time * 2) * 0.3;
+  g.beam.visible = free; g.beam.material.opacity = 0.16 + Math.sin(G.time * 5) * 0.06;
+  g.grp.visible = !(g.holder && g.holder === P);   // you can't see it on your own head
+  g.grp.scale.setScalar(g.holder ? 0.7 : 1);
+}
+// online: guests follow the host's bone record
+function netBoneFollow(gb) {
+  if (!gbone.on || !Array.isArray(gb) || gb.length < 5) return;
+  const id = typeof gb[1] === 'string' ? gb[1] : '';
+  let h = id ? Net.dogs.get(id) || null : null;
+  if (h === P && P && G.time - (P.gbDropT ?? -9) < 1.5) h = null;   // we just dropped it: the host hasn't heard yet
+  gbone.tgt.set(clamp(+gb[2] || 0, -400, 400), clamp(+gb[3] || 0, -400, 400), clamp(+gb[4] || 0, -400, 400));
+  if (h !== gbone.holder) {
+    const prev = gbone.holder; gbone.holder = h;
+    if (h) { h.boneDmg = 0; burst(tmpA.set(h.pos.x, h.pos.y + 1.2, h.pos.z), 12, '#ffd23f', 4, 0.09, 0.5, 2); }
+    else gbone.pos.copy(gbone.tgt);
+    if (prev !== P || h) boneMsg(prev, h);
+  }
+  gbone.netSeq = gb[0] | 0;
+}
+function drawBoneHUD(c) {
+  if (!gbone.on || !P) return;
+  const g = gbone, mine = g.holder === P;
+  if (!mine) {   // marker on the bone (or its carrier), pinned to the screen edge when off-screen
+    projV.set(g.pos.x, g.pos.y + 0.4, g.pos.z).applyMatrix4(camera.matrixWorldInverse);
+    const behind = projV.z > 0;
+    projV.set(g.pos.x, g.pos.y + 0.4, g.pos.z).project(camera);
+    let sx = (projV.x + 1) / 2 * vw, sy = (1 - projV.y) / 2 * vh;
+    if (behind) { sx = vw - sx; sy = vh - 70; }
+    const m = 46;
+    if (behind || sx < m || sx > vw - m || sy < 90 || sy > vh - 130) { sx = clamp(sx, m, vw - m); sy = clamp(sy, 100, vh - 140); }
+    const dist = Math.round(Math.hypot(P.pos.x - g.pos.x, P.pos.z - g.pos.z));
+    c.textAlign = 'center'; c.font = `22px ${FONT}`; otext(c, '🦴', sx, sy - 8, '#fff', 3);
+    c.font = `12px ${FONT}`; otext(c, `${g.holder ? 'CARRIER' : 'BONE'} · ${dist}m`, sx, sy + 14, g.holder ? '#ff8a7a' : '#ffd23f', 3);
+  }
+  const tx = Math.min(vw / 2, vw - 222 - 103), w = 190, y = 84, k = clamp((P.hillPts || 0) / G.hillGoal, 0, 1);
+  c.fillStyle = 'rgba(25,18,10,0.55)'; rr(c, tx - w / 2, y, w, 16, 8); c.fill();
+  c.fillStyle = '#ffd23f'; rr(c, tx - w / 2 + 2, y + 2, Math.max(12, (w - 4) * k), 12, 6); c.fill();
+  c.textAlign = 'center'; c.font = `11px ${FONT}`; otext(c, `YOU: ${Math.floor(P.hillPts || 0)} / ${G.hillGoal}`, tx, y + 9, '#fff', 3);
+  const st = mine ? ['🦴 YOU HAVE THE BONE! RUN!', '#ffd23f'] : g.holder ? [`${g.holder.name.toUpperCase()} HAS THE BONE: GET THEM`, '#ff8a7a'] : ['🦴 THE BONE IS LOOSE!', '#fff'];
+  c.font = `15px ${FONT}`; otext(c, st[0], tx, y + 32, st[1], 4);
+  if (mine) {   // how close you are to dropping it
+    const dk = clamp(1 - (P.boneDmg || 0) / BONE_DROP, 0, 1);
+    c.fillStyle = 'rgba(25,18,10,0.55)'; rr(c, tx - 60, y + 44, 120, 9, 5); c.fill();
+    c.fillStyle = dk > 0.4 ? '#7dff9a' : '#ff7b6b'; rr(c, tx - 59, y + 45, Math.max(6, 118 * dk), 7, 4); c.fill();
+    c.font = `10px ${FONT}`; otext(c, 'GRIP', tx - 74, y + 49, '#fff', 3);
+  }
+}
+
+// ============================================================
+// Badges: little achievements saved on this computer
+// ============================================================
+const BADGES = [
+  ['firstko', '🎯', 'First Bite', 'KO a dog'],
+  ['double', '⚡', 'Two for One', 'Get a DOUBLE KO'],
+  ['triple', '🌩️', 'Hat Trick', 'Get a TRIPLE KO'],
+  ['roll', '🔥', 'On a Roll', 'Get 3 KOs without falling'],
+  ['unstop', '🚀', 'Unstoppable', 'Get 5 KOs without falling'],
+  ['legend', '👑', 'Legendary', 'Get 8 KOs without falling'],
+  ['shutdown', '💥', 'Party Pooper', "End someone's 3+ KO streak"],
+  ['giant', '🍖', 'Big Dog Energy', 'Eat the Giant Treat'],
+  ['giantko', '🪓', 'The Bigger They Are', 'KO a giant dog'],
+  ['chaos', '🌪️', 'Agent of Chaos', 'KO a dog during a chaos event'],
+  ['ban', '🔨', 'BANNED!', 'Ban something with the Ban Hammer'],
+  ['banvac', '🧹', 'Roomba Who?', 'Ban the Roomba'],
+  ['win', '🏆', 'Top Dog', 'Win a match'],
+  ['win10', '🥇', 'Champion', 'Win 10 matches'],
+  ['bone', '🦴', 'Good Boy', 'Win a Golden Bone match'],
+  ['king', '🏰', 'King of the Hill', 'Win King of the Hill'],
+  ['race', '🍳', 'Pan Master', 'Win a Weapon Race'],
+  ['ko100', '💯', 'Centurion', 'KO 100 dogs in total'],
+  ['taunt', '😜', 'Trash Talker', 'Taunt 25 times'],
+  ['ability', '✨', 'Show Off', "Use a dog's special ability 20 times"],
+  ['maps', '🗺️', 'Globetrotter', 'Play on 8 different maps'],
+  ['online', '🎉', 'Party Animal', 'Play an online match'],
+];
+const ACH = { got: store.get('ach', {}) || {}, st: store.get('achSt', {}) || {}, q: [], showing: false };
+if (typeof ACH.got !== 'object' || Array.isArray(ACH.got)) ACH.got = {};
+if (typeof ACH.st !== 'object' || Array.isArray(ACH.st)) ACH.st = {};
+function award(id) {
+  if (G.attract || ACH.got[id]) return;
+  const b = BADGES.find(x => x[0] === id); if (!b) return;
+  ACH.got[id] = Date.now(); store.set('ach', ACH.got);
+  ACH.q.push(b); achToastNext(); refreshBadgeCount();
+}
+function achStat(k, n = 1) { if (G.attract) return 0; ACH.st[k] = (+ACH.st[k] || 0) + n; store.set('achSt', ACH.st); return ACH.st[k]; }
+function achMap(id) {
+  if (G.attract || !id) return;
+  const ms = Array.isArray(ACH.st.maps) ? ACH.st.maps : (ACH.st.maps = []);
+  if (!ms.includes(id)) { ms.push(id); store.set('achSt', ACH.st); }
+  if (ms.length >= 8) award('maps');
+}
+function achKO(killer, victim, vs) {
+  award('firstko');
+  if (achStat('ko') >= 100) award('ko100');
+  if (killer.multiN >= 2) award('double');
+  if (killer.multiN >= 3) award('triple');
+  if (killer.streak >= 3) award('roll');
+  if (killer.streak >= 5) award('unstop');
+  if (killer.streak >= 8) award('legend');
+  if (vs >= 3) award('shutdown');
+  if (victim.wasGiant) award('giantko');
+  if (chaos.id && chaos.t > 0) award('chaos');
+}
+function achToastNext() {
+  if (ACH.showing || !ACH.q.length) return;
+  const b = ACH.q.shift(), el = $('achToast');
+  ACH.showing = true;
+  el.querySelector('.ai').textContent = b[1]; el.querySelector('.an').textContent = b[2]; el.querySelector('.ad').textContent = b[3];
+  el.classList.add('on'); Sound.twinkle();
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => { ACH.showing = false; achToastNext(); }, 450); }, 3200);
+}
+function refreshBadgeCount() { const e = $('badgeCount'); if (e) e.textContent = `${BADGES.filter(b => ACH.got[b[0]]).length}/${BADGES.length}`; }
+function openBadges() {
+  const gr = $('bgrid'); gr.innerHTML = '';
+  for (const [id, icon, name, desc] of BADGES) {
+    const el = document.createElement('div'); el.className = 'bdg' + (ACH.got[id] ? '' : ' locked');
+    el.innerHTML = '<span class="bi"></span><div><div class="bn"></div><div class="bd"></div></div>';
+    el.querySelector('.bi').textContent = ACH.got[id] ? icon : '🔒'; el.querySelector('.bn').textContent = name; el.querySelector('.bd').textContent = desc;
+    gr.appendChild(el);
+  }
+  const n = BADGES.filter(b => ACH.got[b[0]]).length;
+  $('badgeSum').textContent = `${n} of ${BADGES.length} unlocked · ${(+ACH.st.ko || 0)} career KOs`;
+  $('badgeScreen').classList.remove('hidden');
 }
 
 // ============================================================
@@ -4796,6 +5104,7 @@ function tryAbility(d) {
     return false;
   }
   d.abCd = A.cd; d.abT = A.dur || 0; d.abSeq = (d.abSeq | 0) + 1;
+  if (d === P && achStat('ab') >= 20) award('ability');
   const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
   if (id === 'dash') {
     const up = Math.max(0, Math.sin(d.pitch));
@@ -4880,6 +5189,7 @@ const GAME_MODES = {
   ko:   { name: 'KO Brawl', icon: '💥', desc: 'First to 15 KOs wins' },
   race: { name: 'Weapon Race', icon: '🏁', desc: 'Every KO = a new weapon. Finish with the Frying Pan!' },
   hill: { name: 'King of the Hill', icon: '👑', desc: 'Stand in the crown zone to score. It moves!' },
+  bone: { name: 'Golden Bone', icon: '🦴', desc: 'Grab the golden bone and keep it. Get hit and you drop it!' },
 };
 // Weapon Race ladder: start strong, end with a bonk
 const RACE = ['minigun', 'rifle', 'shotgun', 'sniper', 'rocket', 'squirt', 'frisbee', 'blaster', 'chicken', 'pan'];
@@ -4996,7 +5306,8 @@ function netHillFollow(hl) {
   }
   hill.moveT = clamp(+hl[3] || 0, 0, 60);
 }
-function modeScore(d) { return G.gmodeNow === 'race' ? (d.tier | 0) : G.gmodeNow === 'hill' ? (d.hillPts || 0) : d.kos; }
+const ptsMode = () => G.gmodeNow === 'hill' || G.gmodeNow === 'bone';
+function modeScore(d) { return G.gmodeNow === 'race' ? (d.tier | 0) : ptsMode() ? (d.hillPts || 0) : d.kos; }
 
 // ============================================================
 // Match flow
@@ -5027,6 +5338,9 @@ function startMatch(playerBreed) {
   for (const d of dogs) spawnDog(d);
   resetPickups();
   if (G.gmodeNow === 'hill') setupHill();
+  if (G.gmodeNow === 'bone') setupBone();
+  resetChaos();
+  if (playerBreed !== null) achMap(mid);
   G.attract = playerBreed === null;
   refreshLvlPanel();
 }
@@ -5464,7 +5778,7 @@ function banSwing(d, w, origin, dir) {
   const v = HAZ.vac;
   if (v) {
     const vx = v.x - origin.x, vy = v.y + 0.2 - origin.y, vz = v.z - origin.z, vd = Math.hypot(vx, vy, vz);
-    if (vd < reach + 0.8 && (vd < 1.4 || (vx * dir.x + vy * dir.y + vz * dir.z) / vd > Math.cos(w.angle + 0.2))) { banVac(dir, true); return true; }
+    if (vd < reach + 0.8 && (vd < 1.4 || (vx * dir.x + vy * dir.y + vz * dir.z) / vd > Math.cos(w.angle + 0.2))) { banVac(dir, true); if (d === P) { award('ban'); award('banvac'); } return true; }
   }
   let best = null, bt = reach;
   const o = new V3(), rd = new V3();
@@ -5480,6 +5794,7 @@ function banSwing(d, w, origin, dir) {
   }
   if (!best) return false;
   banCollider(best, dir, true);
+  if (d === P) award('ban');
   return true;
 }
 function banCollider(c, dir, local) {
@@ -5669,6 +5984,8 @@ function update(dt) {
   updateRockets(dt); updateDiscs(dt);
   if (arena.tick) arena.tick(dt);
   if (hill.on) updateHill(dt);
+  if (gbone.on) updateBone(dt);
+  updateChaos(dt);
   updateWeather(dt);
   updateParticles(dt); updateTracers(dt); updateFlashes(dt); updateCasings(dt);
   for (const n of G.nums) { n.t -= dt; n.p.y += n.vy * dt; n.vy *= Math.exp(-2 * dt); }
@@ -5706,6 +6023,8 @@ function syncDogVisuals(dt) {
     m.root.visible = !(ck && d !== P && !ally(P, d) && !sniffing(P));   // fully invisible to rivals (you still see your own ghost in the mini view; teammates see a shimmer)
     animDog(m, d.t, Math.hypot(d.vel.x, d.vel.z), d.onGround, d.pitch, dt);
     if (d.vacT > 0) m.root.scale.multiplyScalar(0.25);   // squished in the Roomba's bin
+    m.headK = (m.headK || 1) + ((chaosOn('heads') ? 2.1 : 1) - (m.headK || 1)) * Math.min(1, dt * 5);   // Big Head Mode
+    if (m.head && (Math.abs(m.headK - 1) > 0.002 || m.headBig)) { m.head.scale.setScalar(m.headK); m.headBig = Math.abs(m.headK - 1) > 0.002; }
     m.giantK = (m.giantK || 1) + ((d.giantT > 0 ? GIANT_SIZE : 1) - (m.giantK || 1)) * Math.min(1, dt * 6);
     if (Math.abs(m.giantK - 1) > 0.001) m.root.scale.multiplyScalar(m.giantK);
     streakFlame(d, m);
@@ -5959,6 +6278,7 @@ function drawSniffMarks(c) {
 function modeLine() {
   if (G.gmodeNow === 'race') return `🏁 YOUR WEAPON: ${(P.tier | 0) + 1} OF ${RACE.length}`;
   if (G.gmodeNow === 'hill') return `👑 FIRST TO ${G.hillGoal} POINTS`;
+  if (G.gmodeNow === 'bone') return `🦴 HOLD THE BONE · FIRST TO ${G.hillGoal}`;
   return `FIRST TO ${G.koLimit} KOs`;
 }
 // King of the Hill: where's the zone, and are you holding it?
@@ -6065,6 +6385,8 @@ function drawHUD() {
   }
   c.globalAlpha = 1;
   drawHillHUD(c);
+  drawBoneHUD(c);
+  drawChaosHUD(c);
   drawPipFrame(c);   // after the world labels, so they don't spill over the mini view
   const cx = vw / 2, cy = vh / 2;
   // damage direction indicators
@@ -6123,14 +6445,14 @@ function drawHUD() {
   let ly = 22;
   c.fillStyle = 'rgba(25,18,10,0.55)'; rr(c, lx, ly, lw, 26 + Math.min(rk.length, 8) * 26, 14); c.fill();
   c.textAlign = 'left'; c.font = `12px ${FONT}`; otext(c, 'LEADERBOARD', lx + 12, ly + 14, '#ffe9b8', 3);
-  c.textAlign = 'right'; otext(c, G.gmodeNow === 'race' ? 'WEAPON' : G.gmodeNow === 'hill' ? 'PTS' : 'KOs', lx + lw - 12, ly + 14, '#ffe9b8', 3);
+  c.textAlign = 'right'; otext(c, G.gmodeNow === 'race' ? 'WEAPON' : ptsMode() ? 'PTS' : 'KOs', lx + lw - 12, ly + 14, '#ffe9b8', 3);
   ly += 28;
   rk.slice(0, 8).forEach((d, i) => {
     if (d === P) { c.fillStyle = 'rgba(255,210,63,0.35)'; rr(c, lx + 4, ly - 12, lw - 8, 24, 8); c.fill(); }
     portraitCircle(c, d.bi, lx + 24, ly, 10);
     c.textAlign = 'left'; c.font = `13px ${FONT}`;
     otext(c, `${i + 1}. ${d.name}`, lx + 40, ly + 1, d.alive ? '#fff' : '#aaa', 3);
-    c.textAlign = 'right'; otext(c, G.gmodeNow === 'race' ? WEAPONS[RACE[Math.min(d.tier | 0, RACE.length - 1)]].icon + ' ' + ((d.tier | 0) + 1) : G.gmodeNow === 'hill' ? String(Math.floor(d.hillPts || 0)) : String(d.kos), lx + lw - 12, ly + 1, hill.on && hill.holder === d ? '#fff' : '#ffd23f', 3);
+    c.textAlign = 'right'; otext(c, G.gmodeNow === 'race' ? WEAPONS[RACE[Math.min(d.tier | 0, RACE.length - 1)]].icon + ' ' + ((d.tier | 0) + 1) : ptsMode() ? (gbone.on && gbone.holder === d ? '🦴 ' : '') + Math.floor(d.hillPts || 0) : String(d.kos), lx + lw - 12, ly + 1, (hill.on && hill.holder === d) || (gbone.on && gbone.holder === d) ? '#fff' : '#ffd23f', 3);
     ly += 26;
   });
   // kill feed
@@ -6604,6 +6926,9 @@ function bindBtn(id, fn) { $(id).addEventListener('click', e => { Sound.init(); 
 bindBtn('playBtn', beginPlay);
 bindBtn('pupBtn', togglePuppy);
 bindBtn('partyBtn', () => { Sound.click(); showPartyScreen(); });
+bindBtn('badgeBtn', () => { Sound.click(); openBadges(); });
+bindBtn('badgeDone', () => { Sound.click(); $('badgeScreen').classList.add('hidden'); });
+refreshBadgeCount();
 paintPupBtn(); $('autoBtn').textContent = 'AUTO-FIRE: ' + (G.autoFire ? 'ON' : 'OFF'); $('autoBtn').classList.toggle('on', G.autoFire);
 bindBtn('againBtn', () => { if (G.net) { Sound.click(); netToLobby(); } else beginPlay(); });
 bindBtn('changeBtn', () => { Sound.click(); if (G.net || Net.party) netLeave(true); showMenu(); });
@@ -6839,6 +7164,7 @@ const MODE_INFO = {
   coop:  { name: 'Team up vs bots', ko: 20, bots: 4, desc: 'All friends vs the bots' },
   race:  { name: 'Weapon Race', ko: 0, bots: 2, desc: 'Every KO = a new weapon. Win with the Frying Pan' },
   hill:  { name: 'King of the Hill', ko: 0, bots: 2, desc: 'Stand in the crown zone to score' },
+  bone:  { name: 'Golden Bone', ko: 0, bots: 2, desc: 'Hold the golden bone to score' },
 };
 const TEAM_MODES = ['teams', 'coop'];
 const Net = {
@@ -7089,7 +7415,7 @@ function netEntities() {
   const out = [];
   for (const d of dogs) {
     if (d.remote || !d.nid) continue;
-    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, sh: d.shell ? SHELL_IDS.indexOf(d.shell.id) + 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0), fx: (d.coneT > 0 ? 1 : 0) | (d.vacT > 0 ? 2 : 0) | (d.giantT > 0 ? 4 : 0), tt: netRopeOf(d), ab: d.abSeq | 0, tq: d.tauntSeq ? [d.tauntSeq, d.tauntIdx | 0] : 0,
+    out.push({ i: d.nid, n: d.name, b: d.bi, t: d.tm, k: d.kb, lk: d.lk || '', kh: d.kh || '', c: cloaked(d) ? 1 : 0, sh: d.shell ? SHELL_IDS.indexOf(d.shell.id) + 1 : 0, r: d.tier | 0, hp: r1(d.hillPts || 0), fx: (d.coneT > 0 ? 1 : 0) | (d.vacT > 0 ? 2 : 0) | (d.giantT > 0 ? 4 : 0), tt: netRopeOf(d), ab: d.abSeq | 0, tq: d.tauntSeq ? [d.tauntSeq, d.tauntIdx | 0] : 0, gd: d.gbDrop ? [d.gbDrop, ...(d.gbDropV || [0, 0])] : 0,
       s: [r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), r1(d.vel.x), r1(d.vel.y), r1(d.vel.z), r2(d.yaw), r2(d.pitch), Math.round(d.pct), d.alive ? 1 : 0,
         Math.max(0, SLOTS.indexOf(d.weapon)), d.shieldT > 0 ? 1 : 0, d.level, d.deaths, d.fs || 0, r2(d.tumble.x), r2(d.tumble.z), d.onGround ? 1 : 0] });
   }
@@ -7156,7 +7482,7 @@ function startNetMatch(m) {
   G.feed = []; G.nums = []; G.dmgInd = []; G.center = null; G.deathMsg = null; G.choices = null; G.winner = null; G.netWin = null;
   G.time = 0; G.left = clamp(+m.left || +m.len || 180, 0, 600); G.len = +m.len || 180; G.shake = 0; G.hurt = 0;
   G.attract = false; G.pup = false; G.net = true; G.netPaused = false; G.netMode = MODE_INFO[m.mode] ? m.mode : 'ffa';
-  G.koLimit = clamp(+m.ko || 10, 1, 99); G.winCounted = false; G.winNote = ''; G.gmodeNow = m.mode === 'race' || m.mode === 'hill' ? m.mode : 'ko';
+  G.koLimit = clamp(+m.ko || 10, 1, 99); G.winCounted = false; G.winNote = ''; G.gmodeNow = ['race', 'hill', 'bone'].includes(m.mode) ? m.mode : 'ko';
   $('pupTag').classList.add('hidden');
   Net.cur = m.id; Net.skip = null;
   G.armsNow = m.arms === 'loadout' && G.gmodeNow !== 'race' ? 'loadout' : 'classic';
@@ -7169,6 +7495,8 @@ function startNetMatch(m) {
   for (const d of dogs) { spawnDog(d); netRing(d); }
   resetPickups(); refreshLvlPanel();
   if (G.gmodeNow === 'hill') { setupHill(); netHillFollow(m.hl); }
+  if (G.gmodeNow === 'bone') { setupBone(); netBoneFollow(m.gb); }
+  resetChaos(); netChaosFollow(m.cx); achMap(m.map); award('online');
   if (m.st === 'playing') { G.state = 'playing'; G.countT = 0; } else { G.state = 'countdown'; G.countT = clamp(+m.cd || 3.2, 0.5, 3.2); }
   G.lastBeep = 4;
   requestLock();
@@ -7221,7 +7549,7 @@ function netWinnerName(win) {
 function netHostCheck() {
   netComputeKOs();
   let win = null;
-  if (G.gmodeNow === 'race' || G.gmodeNow === 'hill') {
+  if (G.gmodeNow === 'race' || ptsMode()) {
     for (const d of dogs) if (d.tm && (G.gmodeNow === 'race' ? (d.tier | 0) >= RACE.length : (d.hillPts || 0) >= G.hillGoal)) { win = d.tm; break; }
   } else { const sc = netScores(); for (const k in sc) if (sc[k] >= G.koLimit) { win = k; break; } }
   if (!win && G.left <= 0) win = netLeaderTeam();
@@ -7304,6 +7632,7 @@ function netApply(d, rec, now) {
   d.pct = num(s[8], 0, 999); d.shieldT = s[11] ? 1 : 0; d.level = clamp(s[12] | 0, 1, 99); d.deaths = clamp(s[13] | 0, 0, 999);
   const kb = {}; if (rec.k && typeof rec.k === 'object') { let c = 0; for (const k in rec.k) { if (++c > 40) break; kb[k] = clamp(rec.k[k] | 0, 0, 999); } } d.kb = kb;
   d.tier = clamp(rec.r | 0, 0, RACE.length); d.hillPts = clamp(+rec.hp || 0, 0, 999);
+  if (Array.isArray(rec.gd)) { d.gbDropRec = rec.gd[0] | 0; d.gbDropV = [clamp(+rec.gd[1] || 0, -40, 40), clamp(+rec.gd[2] || 0, -40, 40)]; }
   d.netShell = SHELL_IDS[(rec.sh | 0) - 1] || null;
   d.coneT = rec.fx & 1 ? 1 : 0; d.vacT = rec.fx & 2 ? 1 : 0; d.giantT = rec.fx & 4 ? 1 : 0;
   if (Array.isArray(rec.tq)) { const q = rec.tq[0] | 0; if (d.tauntSeq !== undefined && q !== d.tauntSeq && d.alive) doTaunt(d, clamp(rec.tq[1] | 0, 0, PTAUNTS.length - 1)); d.tauntSeq = q; }
@@ -7435,6 +7764,8 @@ function netTick(dt) {
     m.left = r1(G.left); m.cd = r1(G.countT);
     if (HAZ.vac) m.vc = [r2(HAZ.vac.x), r2(HAZ.vac.z), r2(HAZ.vac.yaw)];
     if (hill.on) m.hl = [r2(hill.x), r2(hill.y), r2(hill.z), r1(hill.moveT), hill.seq | 0];
+    if (gbone.on) m.gb = [gbone.seq | 0, gbone.holder && gbone.holder.nid || '', r2(gbone.pos.x), r2(gbone.pos.y), r2(gbone.pos.z)];
+    m.cx = [chaos.seq | 0, chaos.id || '', r1(Math.max(0, chaos.t)), chaos.nonstop ? 1 : 0];
     if (m.mode === 'teams') for (const o of others) if (!m.tm[o.id]) {
       const c = { red: 0, blue: 0 }; for (const d of dogs) if (c[d.tm] !== undefined) c[d.tm]++;
       m.tm[o.id] = c.red < c.blue ? 'red' : c.blue < c.red ? 'blue' : (o.pres.t === 'blue' ? 'blue' : 'red');
@@ -7449,6 +7780,8 @@ function netTick(dt) {
     } else if (G.net) {
       if (G.state === 'countdown' && hm.st === 'playing') G.state = 'playing';
       if (hill.on) netHillFollow(hm.hl);
+      if (gbone.on) netBoneFollow(hm.gb);
+      netChaosFollow(hm.cx);
       netVacFollow(hm.vc);
       if ((G.state === 'playing' || G.state === 'countdown') && Math.abs(G.left - (+hm.left || 0)) > 1) G.left = clamp(+hm.left || 0, 0, 600);
       if (hm.st === 'ending' || hm.st === 'results') netEnd(hm.win || netLeaderTeam());
@@ -7595,7 +7928,7 @@ function renderPartyLobby() {
   $('pLoadRow').classList.toggle('hidden', arms !== 'loadout'); $('pLoadShow').innerHTML = loadoutHTML();
   $('pBotsRow').classList.toggle('hidden', mode === 'duel');
   const sel = $('pMap'); if (document.activeElement !== sel) sel.value = MAPS.some(m => m.id === cfg.map) ? cfg.map : 'random'; sel.disabled = !Net.isHost;
-  $('pModeDesc').textContent = MODE_INFO[mode].desc + ' · ' + (mode === 'race' ? RACE.length + ' weapons to get through' : mode === 'hill' ? 'first to ' + Math.round((cfg.len || 180) / 5) + ' points'
+  $('pModeDesc').textContent = MODE_INFO[mode].desc + ' · ' + (mode === 'race' ? RACE.length + ' weapons to get through' : mode === 'hill' || mode === 'bone' ? 'first to ' + Math.round((cfg.len || 180) / (mode === 'bone' ? 6 : 5)) + ' points'
     : (TEAM_MODES.includes(mode) ? 'first team to ' : 'first to ') + MODE_INFO[mode].ko + ' KOs');
   $('pHostNote').textContent = Net.isHost ? 'You’re the host: pick the match, then start.' : 'The host picks the match.';
   // start / status
@@ -7661,7 +7994,7 @@ function stepGame(dt) {
 requestAnimationFrame(frame);
 
 // small hook for automated testing / tinkering from the console
-window.__DS = { koStreak, makeGiant, playerTaunt, PTAUNTS, get ann() { return G.ann; }, banSwing, banCollider, banVac, canBan, colKey, get banDebris() { return banDebris; }, arena, tryAbility, ABILITIES, stompWave, HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
+window.__DS = { chaos, chaosStart, CHAOS, gbone, boneDrop, boneGrab, boneLetGo, BADGES, ACH, award, openBadges, koStreak, makeGiant, playerTaunt, PTAUNTS, get ann() { return G.ann; }, banSwing, banCollider, banVac, canBan, colKey, get banDebris() { return banDebris; }, arena, tryAbility, ABILITIES, stompWave, HAZ, hydErupt, tryRope, giveCone, putCone, buildHazards, SHELLS, giveShell, syncDogVisuals, get dfx() { return G.dfx; }, updateCamera, deathFxFrame, drawHUD, hill, RACE, GAME_MODES, groundHeightAt, hillSpots, get colliders() { return colliders; }, pr, prCam, prModels, renderPortrait, BREEDS, stepGame, Net, netJoin, netLeave, netHostStart, netToLobby, showPartyScreen, loadMap, MAPS, applyHit, recoveryBudget, UPGRADES, get pads() { return pads; }, get islands() { return islands; }, get pads() { return pads; }, G, get dogs() { return dogs; }, get P() { return P; }, update, beginPlay, startMatch, chooseUpgrade, showResults, shoot, KO, setWeapon, giveWeapon, switchWeapon, cycleWeapon, WEAPONS, rockets, pickups };
 </script>
 </body>
 </html>
